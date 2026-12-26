@@ -15,47 +15,89 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup
+      - name: Setup Godot + Android SDK
         run: |
           set -x
           GODOT_VER=4.6.2
           VS="${GODOT_VER}.stable"
-          # Godot binary
+
+          # --- Godot binary ---
           wget -q "https://github.com/godotengine/godot/releases/download/${GODOT_VER}-stable/Godot_v${GODOT_VER}-stable_linux.x86_64.zip" -O godot.zip
           unzip -q godot.zip
           mv "Godot_v${GODOT_VER}-stable_linux.x86_64" godot
           chmod +x godot
           sudo mv godot /usr/local/bin/godot
-          # Export templates
+
+          # --- Export templates ---
           wget -q "https://github.com/godotengine/godot/releases/download/${GODOT_VER}-stable/Godot_v${GODOT_VER}-stable_export_templates.tpz" -O templates.tpz
           mkdir -p "$HOME/.local/share/godot/export_templates/${VS}"
           unzip -q templates.tpz -d /tmp/gt
           cp -r /tmp/gt/templates/* "$HOME/.local/share/godot/export_templates/${VS}/"
           ls "$HOME/.local/share/godot/export_templates/${VS}/"
-          # Configure Godot editor settings for Android SDK
-          mkdir -p "$HOME/.config/godot"
-          # Detect the actual Java home from the runner
+
+          # --- Android SDK: locate or install platform-tools + build-tools ---
+          SDK_DIR="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          if [ ! -d "$SDK_DIR/platform-tools" ]; then
+            echo "Android SDK not found at $SDK_DIR, installing platform-tools + build-tools"
+            mkdir -p "$SDK_DIR"
+            # sdkmanager ships with the command-line tools; download them if absent
+            if [ ! -x "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" ]; then
+              CMDLINE_TMPZ="commandlinetools-linux-11076708_latest.zip"
+              wget -q "https://dl.google.com/android/repository/${CMDLINE_TMPZ}" -O /tmp/cmdline.zip || true
+              if [ -s /tmp/cmdline.zip ]; then
+                mkdir -p "$SDK_DIR/cmdline-tools"
+                unzip -q /tmp/cmdline.zip -d /tmp/ct
+                mv /tmp/ct/cmdline-tools "$SDK_DIR/cmdline-tools/latest"
+              fi
+            fi
+            SDKMGR="$SDK_DIR/cmdline-tools/latest/bin/sdkmanager"
+            if [ -x "$SDKMGR" ]; then
+              yes | "$SDKMGR" --licenses >/dev/null 2>&1 || true
+              "$SDKMGR" --install "platform-tools" "build-tools;36.0.0" 2>&1 | tail -20
+            else
+              echo "WARNING: sdkmanager unavailable; falling back to zip downloads"
+              # Fallback: fetch platform-tools and build-tools zips directly
+              mkdir -p "$SDK_DIR/platform-tools" "$SDK_DIR/build-tools/36.0.0"
+              wget -q https://dl.google.com/android/repository/platform-tools-latest-linux.zip -O /tmp/pt.zip
+              unzip -q /tmp/pt.zip -d "$SDK_DIR/platform-tools" -x '*/etc/*' 2>/dev/null || true
+            fi
+          else
+            echo "Android SDK already present at $SDK_DIR"
+          fi
+
+          # --- Detect Java home ---
           JAVA_PATH=$(readlink -f "$(which java)" 2>/dev/null || echo "")
           if [ -n "$JAVA_PATH" ]; then
-            # Navigate up from java/bin/java to the JDK root
             JAVA_HOME_DETECTED=$(dirname "$(dirname "$JAVA_PATH")")
           else
             JAVA_HOME_DETECTED="${JAVA_HOME:-/usr/lib/jvm/java-17-openjdk-amd64}"
           fi
           echo "Detected JAVA_HOME: $JAVA_HOME_DETECTED"
-          ls -la "$JAVA_HOME_DETECTED" 2>/dev/null || echo "WARNING: JAVA_HOME dir not found"
-          ls "$JAVA_HOME_DETECTED/bin/" 2>/dev/null || echo "WARNING: No bin/ in JAVA_HOME"
-          # NOTE: Godot reads editor_settings-<full version>.tres (e.g. 4.6.2.tres),
-          # NOT the export-template version string (4.6.2.stable.tres).
+
+          # --- Write editor settings (Godot reads editor_settings-<full version>.tres) ---
+          mkdir -p "$HOME/.config/godot"
           cat > "$HOME/.config/godot/editor_settings-4.6.2.tres" << EOF
           [editor_settings]
           version=4
           android/java_sdk_path="${JAVA_HOME_DETECTED}"
-          android/android_sdk_path="/usr/local/lib/android/sdk"
-          android/adb_path="/usr/local/lib/android/sdk/platform-tools/adb"
+          android/android_sdk_path="${SDK_DIR}"
+          android/adb_path="${SDK_DIR}/platform-tools/adb"
           EOF
           echo "--- editor_settings-4.6.2.tres ---"
           cat "$HOME/.config/godot/editor_settings-4.6.2.tres"
+
+          # --- Preflight: prove the pieces exist before exporting ---
+          echo "--- preflight checks ---"
+          test -f "$HOME/.local/share/godot/export_templates/${VS}/android_debug.apk" \
+            && echo "OK: android_debug.apk present" \
+            || { echo "FAIL: android_debug.apk missing"; exit 1; }
+          test -x "$SDK_DIR/platform-tools/adb" \
+            && echo "OK: adb present" \
+            || { echo "FAIL: adb missing at $SDK_DIR/platform-tools/adb"; exit 1; }
+          test -d "$SDK_DIR/build-tools" \
+            && echo "OK: build-tools present" \
+            || { echo "FAIL: build-tools missing at $SDK_DIR/build-tools"; exit 1; }
+          ls "$SDK_DIR/build-tools/" 2>/dev/null || true
 
       - name: Import & Export
         run: |
@@ -63,7 +105,8 @@ jobs:
           mkdir -p builds/android
           godot --headless --import --quit 2>&1 || true
           godot --headless --install-android-build-template --quit 2>&1 || true
-          godot --headless --export-debug "Android" builds/android/VerticalTower.apk
+          # Capture stderr so Godot's actual configuration errors are visible in the log
+          godot --headless --export-debug "Android" builds/android/VerticalTower.apk 2>&1
           echo "✓ DONE"
           ls -la builds/android/
 
