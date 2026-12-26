@@ -1,17 +1,23 @@
-# vertical_tower_flutter
+# Vertical Tower & Elevator Sim
 
-A new Flutter project.
+A portrait, phone-first tower-building / elevator-rush sim with SimTower spirit.
+Build intent by routing a single car through a 10-floor tower and managing
+rush-hour arrivals before the 60-second round ends.
 
-## Getting Started
+## Run locally
 
-This project is a starting point for a Flutter application.
+```bash
+godot --path .
+```
 
-A few resources to get you started if this is your first Flutter project:
+## Test the logic headlessly
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+```bash
+godot --headless --path . --script res://tests/TowerLogicTest.gd
+```
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+## Build the Android APK
+
+The release APK is produced by GitHub Actions (`.github/workflows/build-android.yml`),
+which imports the project, installs the Android export template, exports debug build
+"Android" to `builds/android/VerticalTower.apk`, and uploads it as an artifact.
