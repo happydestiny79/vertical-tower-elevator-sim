@@ -17,14 +17,18 @@ import 'results_screen.dart';
 /// haptics. All feedback is non-blocking and failure-tolerant — audio/haptics
 /// must never break or stall the round.
 class RoundScreen extends StatefulWidget {
-  const RoundScreen({super.key});
+  const RoundScreen({super.key, this.logic});
+
+  /// Optional injected logic (tests only; defaults to a fresh seeded round).
+  final TowerLogic? logic;
 
   @override
   State<RoundScreen> createState() => _RoundScreenState();
 }
 
 class _RoundScreenState extends State<RoundScreen> with WidgetsBindingObserver {
-  late final TowerLogic logic = TowerLogic()..seed(12345)..reset();
+  late final TowerLogic logic =
+      widget.logic ?? (TowerLogic()..seed(12345)..reset());
 
   Timer? _ticker;
   Timer? _celebrationTimer;
