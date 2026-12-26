@@ -1,11 +1,62 @@
 import 'package:flutter/material.dart';
 
 import '../logic/round_result.dart';
-import '../ui/round_screen.dart';
+import 'round_screen.dart';
 
 /// End-of-round card: win/lose, deliveries, best, and a new-best badge.
-class ResultsScreen extends StatelessWidget {
+/// Enters with a quick scale+fade so the result feels like an event, not a
+/// static overlay.
+class ResultsScreen extends StatefulWidget {
   const ResultsScreen({super.key, required this.result});
+
+  final RoundResult result;
+
+  @override
+  State<ResultsScreen> createState() => _ResultsScreenState();
+}
+
+class _ResultsScreenState extends State<ResultsScreen>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 380),
+  )..forward();
+
+  late final Animation<double> _fade = CurvedAnimation(parent: _c, curve: Curves.easeOut);
+  late final Animation<double> _pop = Tween<double>(begin: 0.9, end: 1.0).animate(
+    CurvedAnimation(parent: _c, curve: Curves.easeOutBack),
+  );
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 32),
+            child: AnimatedBuilder(
+              animation: _c,
+              builder: (context, child) => Transform.scale(
+                scale: _pop.value,
+                child: FadeTransition(opacity: _fade, child: child),
+              ),
+              child: _ResultsBody(result: widget.result),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ResultsBody extends StatelessWidget {
+  const _ResultsBody({required this.result});
 
   final RoundResult result;
 
@@ -17,78 +68,69 @@ class ResultsScreen extends StatelessWidget {
         ? const Color(0xFF99E6A6)
         : const Color(0xFFE07A7A);
 
-    return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 32),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  title,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 38,
-                    fontWeight: FontWeight.w700,
-                    color: titleColor,
-                  ),
-                ),
-                const SizedBox(height: 24),
-                Text(
-                  '${result.delivered} delivered',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 22,
-                    color: Color(0xFFEBF0FF),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'Best: $best',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 18,
-                    color: Color(0xFF9EA6B8),
-                  ),
-                ),
-                if (result.improved && result.delivered > 0) ...[
-                  const SizedBox(height: 12),
-                  const Text(
-                    'New best!',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w700,
-                      color: Color(0xFFF2BF3F),
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 40),
-                FilledButton(
-                  onPressed: () => Navigator.of(context).pushReplacement(
-                    MaterialPageRoute<void>(builder: (_) => const RoundScreen()),
-                  ),
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size.fromHeight(60),
-                    textStyle: const TextStyle(fontSize: 20),
-                  ),
-                  child: const Text('Play again'),
-                ),
-                const SizedBox(height: 12),
-                OutlinedButton(
-                  onPressed: () => Navigator.of(context).popUntil((r) => r.isFirst),
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size.fromHeight(56),
-                  ),
-                  child: const Text('Main menu'),
-                ),
-              ],
-            ),
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          title,
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 38,
+            fontWeight: FontWeight.w700,
+            color: titleColor,
           ),
         ),
-      ),
+        const SizedBox(height: 24),
+        Text(
+          '${result.delivered} delivered',
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            fontSize: 22,
+            color: Color(0xFFEBF0FF),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          'Best: $best',
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            fontSize: 18,
+            color: Color(0xFF9EA6B8),
+          ),
+        ),
+        if (result.improved && result.delivered > 0) ...[
+          const SizedBox(height: 12),
+          const Text(
+            'New best!',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.w700,
+              color: Color(0xFFF2BF3F),
+            ),
+          ),
+        ],
+        const SizedBox(height: 40),
+        FilledButton(
+          onPressed: () => Navigator.of(context).pushReplacement(
+            MaterialPageRoute<void>(builder: (_) => const RoundScreen()),
+          ),
+          style: FilledButton.styleFrom(
+            minimumSize: const Size.fromHeight(60),
+            textStyle: const TextStyle(fontSize: 20),
+          ),
+          child: const Text('Play again'),
+        ),
+        const SizedBox(height: 12),
+        OutlinedButton(
+          onPressed: () => Navigator.of(context).popUntil((r) => r.isFirst),
+          style: OutlinedButton.styleFrom(
+            minimumSize: const Size.fromHeight(56),
+          ),
+          child: const Text('Main menu'),
+        ),
+      ],
     );
   }
 }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:vertical_tower_flutter/audio/sfx.dart';
 import 'package:vertical_tower_flutter/main.dart';
 
 /// Widget tests for the menu → round shell.
@@ -9,6 +10,8 @@ import 'package:vertical_tower_flutter/main.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  // No platform audio in tests; feedback is covered by logic/presentation tests.
+  Sfx.soundEnabled = false;
 
   testWidgets('menu shows the persisted best and Play opens the round',
       (tester) async {

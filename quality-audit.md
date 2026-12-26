@@ -32,3 +32,16 @@ progression, persistence, one polished moment) is met, Gate 2 is not.
 ## What passes need next
 - Pass 3: feel — animation, haptics/audio, a real "wow" moment; then re-audit.
 - Pass 4: device playtest (real Android), 5-minute soak, 60fps check, accessibility pass.
+## Pass 3 re-audit (feel)
+
+| # | Dimension | Before | After | Note |
+|---|-----------|--------|-------|------|
+| 3 | Satisfying Feel & Polish | 6 | 8 | Arrival pulse, idle bob, win ring burst + 1.5s celebration, results scale/fade, SFX (tap/deliver/win/lose), haptics. |
+| 4 | Visual/Audio Quality | 5 | 7 | Four generated SFX + win burst + animated results. Still no music/settings. |
+| 6 | Bug-free / Stability | 7 | 8 | Fixed a real bug where the win ring used the frozen sim clock; added `_feelClock`. Audio failure-tolerant. |
+| 7 | Progression & Retention Hook | 8 | 8 | Unchanged (Pass 2). |
+| 10 | Commercial Readiness Signals | 4 | 4 | Unchanged — no store assets/privacy story yet. |
+
+**Pass 3 average: ~7.3** (from 6.9). Dimensions 3 and 4 improved; 10 still low by design
+(early slice). No dimension below 5. Gate 1 satisfied with a clear "wow" (win burst + audio +
+haptics); Gate 2 (commercial hardening: device soak, 60fps, accessibility) still needs Pass 4.
