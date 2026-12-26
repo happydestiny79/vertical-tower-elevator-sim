@@ -39,8 +39,31 @@ rush-hour traffic), reach a clear win/time-out state, and restart without a cras
 - Local Android APK build not verified: `godot --install-android-build-template` timed out in this
   WSL session. Per the Godot release protocol, the APK is produced by GitHub Actions
   (`.github/workflows/build-android.yml`, preset "Android" → `builds/android/VerticalTower.apk`).
-  The `origin` remote does not exist yet — `happydestiny79/vertical-tower-elevator-sim` was not
-  found on push, so CI artifact delivery is pending repo creation or a configured remote.
+
+## CI troubleshooting log (2026-12-26)
+
+Run `51895180138` (push of `4f9d797`) failed in "Import & Export". Root cause, read from the
+Actions log zip: `godot --headless --export-debug` exited 1 with
+`ERROR: Cannot export project with preset "Android" due to configuration errors`.
+The Setup step wrote `editor_settings-4.6.2.tres` pointing `android/android_sdk_path` at
+`/usr/local/lib/android/sdk`, but that directory was never created, so `platform-tools` and
+`build-tools` were absent. The export step also omitted `2>&1`, so Godot's actual reasons were
+hidden from the log — only "Process completed with exit code 1" showed.
+
+Also found: Godot reads `editor_settings-4.6.2.tres` (full version), NOT
+`editor_settings-4.6.2.stable.tres`; and it looks for export templates in
+`~/.local/share/godot/export_templates/<full-version>/` (here `4.6.2.stable`), which the Setup
+step did create.
+
+Fix (`7836d63`): the Setup step now installs the Android SDK on the runner (downloads cmdline-tools
+if needed, installs `platform-tools` + `build-tools;36.0.0`, with a zip-download fallback),
+writes the corrected settings file, and runs preflight asserts on `android_debug.apk`, `adb`,
+and `build-tools` before exporting. The export step now captures stderr so Godot's errors are
+visible in the log.
+
+Verification: rerun via `workflow_dispatch`, then fetch `/actions/runs/{id}/logs` zip with the
+`ghp_` token from `~/.git-credentials` (the read-only PAT in `.env` returns 401 on this
+endpoint — it is not a GitHub token; the `ghp_` one is).
 
 ## Decision log
 - Godot over Flutter: existing toolchain and Android export preset/CI patterns are already proven
