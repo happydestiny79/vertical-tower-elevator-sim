@@ -231,3 +231,22 @@ screen-reader label, and no proof that settings survive a restart.
 - Real-device 5-minute soak, 60fps on mid-range, TalkBack/VoiceOver pass — still need hardware.
 - No text-scaling *clipping* control (Flutter scales system-wide; the menu now scrolls instead,
   which is the correct behavior). No music bed / volume slider / platform audio-focus API.
+
+## Pass 6 — Results screen robustness & actions
+
+**Branch:** `pass-6-results` → PR #6.
+**Why:** Close out the end-of-round screen (the payoff surface) the same way Pass 5 did
+for the menu: it was a fixed-height Column, so it could overflow at large text / small
+screens. Now it uses the same centered-scroll pattern, and its two actions (Play again /
+Main menu) are covered by navigation tests. Also added win/lose rendering tests at 2× text
+on a small screen asserting the correct copy and that a loss does not show "New best!".
+
+### Scope lock (this pass only)
+- Results screen: wrap content in the scrollable-centered pattern (centered when it fits,
+  scrollable when it doesn't) so it never overflows at large text/small sizes.
+- Tests: win at 2×/320×480 (shows "You win!", "12 delivered", "New best!"), loss at
+  2×/320×480 (shows "Time's up", "5 delivered", NO "New best!"), Play again → RoundScreen,
+  Main menu → back to previous route.
+
+### Verification performed
+- `flutter analyze`: no issues. `flutter test`: 35/35 (26 prior + 5 Pass 5 + 4 Pass 6).

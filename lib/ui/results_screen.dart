@@ -37,16 +37,26 @@ class _ResultsScreenState extends State<ResultsScreen>
   Widget build(BuildContext context) {
     return Scaffold(
       body: SafeArea(
-        child: Center(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 32),
-            child: AnimatedBuilder(
-              animation: _c,
-              builder: (context, child) => Transform.scale(
-                scale: _pop.value,
-                child: FadeTransition(opacity: _fade, child: child),
+        child: LayoutBuilder(
+          builder: (context, constraints) => SingleChildScrollView(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: constraints.maxHeight),
+              child: Center(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 32,
+                    vertical: 24,
+                  ),
+                  child: AnimatedBuilder(
+                    animation: _c,
+                    builder: (context, child) => Transform.scale(
+                      scale: _pop.value,
+                      child: FadeTransition(opacity: _fade, child: child),
+                    ),
+                    child: _ResultsBody(result: widget.result),
+                  ),
+                ),
               ),
-              child: _ResultsBody(result: widget.result),
             ),
           ),
         ),
