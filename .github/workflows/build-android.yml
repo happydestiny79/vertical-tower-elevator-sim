@@ -1,0 +1,82 @@
+# Builds installable Android APK + App Bundle in the cloud (no local Flutter required).
+
+name: Build Android
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Flutter version
+        run: flutter --version
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Analyze
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+
+      - name: Run tests
+        run: flutter test
+
+      - name: Clean before Android release build
+        run: flutter clean && flutter pub get
+
+      - name: Build release APK
+        run: flutter build apk --release --verbose
+
+      - name: Build release App Bundle (Play Store)
+        run: flutter build appbundle --release --verbose
+
+      - name: Diagnose build output on failure
+        if: failure()
+        run: |
+          echo "=== APK search ==="
+          find . -type f -name "*.apk" 2>/dev/null || echo "No APK files found"
+          echo "=== AAB search ==="
+          find . -type f -name "*.aab" 2>/dev/null || echo "No AAB files found"
+          echo "=== Expected APK path ==="
+          ls -la build/app/outputs/flutter-apk/ 2>/dev/null || echo "flutter-apk folder missing"
+
+      - name: Upload APK
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vertical-tower-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 7
+
+      - name: Upload App Bundle
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vertical-tower-aab
+          path: build/app/outputs/bundle/release/app-release.aab
+          retention-days: 7
