@@ -69,3 +69,14 @@ and a real accessibility (TalkBack/VoiceOver) pass remain open for a final check
 **Pass 5 average: ~8.0.** No dimension <5. Gate 1 satisfied; Gate 2 hardening substantially
 addressed. Remaining Gate 2 items are device-only (real soak, 60fps, live screen-reader pass)
 and out of scope for headless work.
+
+## Pass 6 re-audit (results screen)
+
+| # | Dimension | Before | After | Note |
+|---|-----------|--------|-------|------|
+| 5 | Usability / Responsiveness | 8 | 8 | Results screen now scrollable-centered (no large-text/small overflow); win/lose copy + new-best gating tested. |
+| 8 | Accessibility & Controls | 9 | 9 | Results actions (Play again / Main menu) navigable and labeled; overflow-free at 2x. |
+
+**Pass 6 average: ~8.0.** No dimension <5. Gate 1 satisfied; Gate 2 hardening nearly
+complete headlessly. Remaining Gate 2 items are device-only (real soak, 60fps, live
+screen-reader pass).
