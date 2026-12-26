@@ -1,10 +1,10 @@
 # Vertical Tower & Elevator Sim — Decisions Log
 
 **Project:** Vertical Tower & Elevator Sim (SimTower spirit, portrait phone)
-**Engine:** Godot 4.6.2, gl_compatibility, portrait 720x1280 canvas_items stretch
+**Engine:** Flutter 3.44.2 (stable), Dart 3.12, Android compileSdk/targetSdk 36
 **Standard:** game-quality-standards v1.3.0
 
-## Pass 1 — Scope Lock + Playable Core
+## Pass 1 — Scope Lock + Playable Core (Godot)
 
 ### Dimension target
 Gate 0 (MVP playable): a fresh player can launch, play one full round (route the car, manage
@@ -40,6 +40,59 @@ rush-hour traffic), reach a clear win/time-out state, and restart without a cras
   WSL session. Per the Godot release protocol, the APK is produced by GitHub Actions
   (`.github/workflows/build-android.yml`, preset "Android" → `builds/android/VerticalTower.apk`).
 
+## Pass 1 — Flutter port: Main Menu + Progression Hook
+
+**Branch:** `pass-1-menu-progression` → PR to `master`.
+**Why:** Gate 1 requires a main menu, a progression hook, and persistence. The Godot build was
+superseded by Flutter (Android target, proven CI), so the port is now the live path.
+
+### Scope lock (this pass only)
+- Main menu: title, Play, current best, one-line rules. No settings, no extras.
+- Round flow: menu → round → results, with "Play again" and "Main menu".
+- Progression hook: best single-round deliveries persisted locally (`shared_preferences`),
+  shown on the menu and on the results card, with a "New best!" badge when the round beats it.
+- One polished moment: the results card + new-best badge (no assets/particles yet — Pass 3).
+
+### Architecture
+- `lib/logic/progression.dart` — pure `Progression` rules (submit → new best?, improved?). No I/O.
+- `lib/logic/round_result.dart` — `RoundResult` (won/delivered/bestBefore) + `updated` progression.
+- `lib/persistence/progression_store.dart` — thin `shared_preferences` wrapper, so the pure
+  rules stay testable without platform channels.
+- `lib/ui/main_menu_screen.dart` — menu shell (stateless).
+- `lib/ui/round_screen.dart` — the game: tower painter, HUD, ticker, lifecycle pause,
+  on round end → compute `RoundResult` → save best → push `ResultsScreen`.
+- `lib/ui/results_screen.dart` — end-of-round card (stateless).
+- `lib/main.dart` — `MaterialApp` with `/round` and `/results` routes + a `_MenuGate`
+  that loads the persisted best before showing the menu.
+- Tests: `test/progression_test.dart` (pure rules), `test/results_widget_test.dart`
+  (new-best badge shown/hidden), `test/menu_widget_test.dart` (menu best display,
+  Play navigates, full round ends on results), plus existing `tower_logic_test.dart`.
+
+### Verification performed
+- `flutter analyze` → No issues found.
+- `flutter test` → 20/20 pass, including a full 61s pump that ends the round and reaches
+  the results card (proves the menu→round→results→save path end to end).
+- Theme bug caught by the widget test and fixed: `ColorScheme.fromSeed` defaulted to light
+  while `ThemeData.brightness` was dark → debug-build assertion. Now pinned
+  `brightness: Brightness.dark` on the color scheme.
+- Debug APK build: launched, result logged below.
+
+### Deliberate omissions (next passes)
+- No audio/haptics yet; the "wow" is the results card. Pass 3 adds feel.
+- No difficulty curve beyond the built-in spawn ramp; no per-floor floors count changes.
+- Single save key (`best_deliveries`); no profile/leaderboard yet.
+
+### Decision log
+- Flutter over Godot: Android target and a proven CI build path already exist in this repo;
+  the Godot export workflow was removed earlier because it collided with the Flutter workflow
+  filename (`build-android.yml`), and Godot's Android export was independently broken
+  (`editor_settings-4.6.tres` vs `4.6.2.tres`).
+- Persistence via `shared_preferences` (single key, no backend) — smallest correct hook that
+  survives app restarts; a server/leaderboard is a later pass.
+- A lost round still records its delivery count if it beats the prior best (best is a best,
+  not a wins tally).
+- Release builds come from GitHub Actions only (per the Flutter release protocol), never local WSL.
+
 ## CI troubleshooting log (2026-12-26)
 
 Run `51895180138` (push of `4f9d797`) failed in "Import & Export". Root cause, read from the
@@ -66,7 +119,7 @@ Verification: rerun via `workflow_dispatch`, then fetch `/actions/runs/{id}/logs
 endpoint — it is not a GitHub token; the `ghp_` one is).
 
 ## Decision log
-- Godot over Flutter: existing toolchain and Android export preset/CI patterns are already proven
-  in Mindful-Messengers; Godot suits this 2D tower UI.
+- Godot over Flutter (original): existing toolchain and Android export preset/CI patterns are already proven
+  in Mindful-Messengers; Godot suits this 2D tower UI. → Superseded by the Flutter port for Android.
 - Portrait keep-aspect stretch: handles tall phones without letterboxing on landscape PCs.
 - Time limit as the fail state (not "lost passengers") — non-punitive, ends the round cleanly.

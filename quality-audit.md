@@ -1,0 +1,34 @@
+# Vertical Tower & Elevator Sim — Quality Audit
+
+**Pass:** 1 (Flutter port — main menu + progression hook)
+**Date:** 2026-12-26
+**Standard:** game-quality-standards v1.3.0, 10-dimension rubric (0–10 each)
+**Claim gate:** average ≥ 7 and no dimension < 5 before any "commercial ready" claim.
+
+## Rubric scores
+
+| # | Dimension | Score | Evidence / note |
+|---|-----------|-------|-----------------|
+| 1 | Playability (Gate 0/1) | 8 | Menu → round → results verified by a full 61s pump test; win/time-out both reachable; restart works. Gate 1 menu + progression present. Not 10: no device playtest yet. |
+| 2 | Scope Tightness | 9 | One mechanic (route the car), one loop, one save key. Explicitly out of scope: audio, difficulty tuning, profiles. |
+| 3 | Satisfying Feel & Polish | 6 | Functional HUD, car, people, new-best badge. No animation/particles/haptics yet — Pass 3. This is the weakest dimension. |
+| 4 | Visual/Audio Quality | 5 | Consistent dark palette, gold accent, drawn sprites. No image assets or audio; deliberately deferred to Pass 3 per scope lock. |
+| 5 | Performance (60 fps, mobile) | 7 | Pure-Dart logic, 16ms ticker, no assets to load; should hold 60fps on mid-range. Not measured on device. |
+| 6 | Bug-free / Stability | 7 | analyze clean, 20/20 tests pass. Caught and fixed a real theme-brightness assertion that would have crashed debug builds. Untested on device. |
+| 7 | Progression & Retention Hook | 8 | Best-round persisted with `shared_preferences`, shown on menu and results, new-best badge. Single-record hook; no leaderboard yet. |
+| 8 | Accessibility & Controls | 6 | Tap-to-route floor targets; large buttons. No text scaling/haptics/audio cues yet. |
+| 9 | Technical Debt / Maintainability | 8 | Pure logic separated from UI; persistence isolated; 20 tests. Godot leftovers in decisions.md are historical. |
+| 10 | Commercial Readiness Signals | 4 | No store listing assets, no privacy/permissions story, no audio. Early vertical slice — not close. |
+
+**Average: 6.9** — below the ≥7 commercial bar, which is correct for a vertical slice.
+No dimension is below 5. Claiming "commercial ready" would be false; Gate 1 (menu, loop,
+progression, persistence, one polished moment) is met, Gate 2 is not.
+
+## What this pass fixed
+- Theme brightness mismatch (`ColorScheme.fromSeed` light vs `ThemeData.brightness` dark)
+  that asserted on every debug build — found by the widget test, pinned to dark.
+- Menu→round→results→save wiring verified end to end by a full-round pump test.
+
+## What passes need next
+- Pass 3: feel — animation, haptics/audio, a real "wow" moment; then re-audit.
+- Pass 4: device playtest (real Android), 5-minute soak, 60fps check, accessibility pass.
