@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 
 /// Main menu: title, Play, current best, mute toggle, and the one-line rule.
+///
+/// The content is wrapped in a scroll view (centered when it fits, scrollable
+/// when it doesn't) so it stays reachable at large text sizes / short screens
+/// instead of overflowing.
 class MainMenuScreen extends StatelessWidget {
   const MainMenuScreen({
     super.key,
@@ -23,65 +27,92 @@ class MainMenuScreen extends StatelessWidget {
       body: SafeArea(
         child: Stack(
           children: [
-            Center(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 32),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const Icon(Icons.apartment, size: 72, color: Color(0xFFF2BF3F)),
-                    const SizedBox(height: 16),
-                    const Text(
-                      'Vertical Tower',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 34,
-                        fontWeight: FontWeight.w700,
-                        color: Color(0xFFEBF0FF),
+            LayoutBuilder(
+              builder: (context, constraints) => SingleChildScrollView(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                  child: Center(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 32,
+                        vertical: 24,
+                      ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const Icon(
+                            Icons.apartment,
+                            size: 72,
+                            color: Color(0xFFF2BF3F),
+                          ),
+                          const SizedBox(height: 16),
+                          const Text(
+                            'Vertical Tower',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 34,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFFEBF0FF),
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          const Text(
+                            'Elevator Sim',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 20,
+                              color: Color(0xFF9EA6B8),
+                            ),
+                          ),
+                          const SizedBox(height: 32),
+                          if (bestDeliveries > 0)
+                            Text(
+                              'Best: $bestDeliveries delivered',
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                fontSize: 16,
+                                color: Color(0xFF99E6A6),
+                              ),
+                            ),
+                          const SizedBox(height: 24),
+                          FilledButton(
+                            onPressed: () => _play(context),
+                            style: FilledButton.styleFrom(
+                              minimumSize: const Size.fromHeight(60),
+                              textStyle: const TextStyle(fontSize: 20),
+                            ),
+                            child: const Text('Play'),
+                          ),
+                          const SizedBox(height: 16),
+                          const Text(
+                            'Route the car. Deliver 12 people in 60 seconds.\n'
+                            'Tap a floor to move the elevator.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 14,
+                              color: Color(0xFFB3BDE0),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                    const SizedBox(height: 4),
-                    const Text(
-                      'Elevator Sim',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 20, color: Color(0xFF9EA6B8)),
-                    ),
-                    const SizedBox(height: 32),
-                    if (bestDeliveries > 0)
-                      Text(
-                        'Best: $bestDeliveries delivered',
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(fontSize: 16, color: Color(0xFF99E6A6)),
-                      ),
-                    const SizedBox(height: 24),
-                    FilledButton(
-                      onPressed: () => _play(context),
-                      style: FilledButton.styleFrom(
-                        minimumSize: const Size.fromHeight(60),
-                        textStyle: const TextStyle(fontSize: 20),
-                      ),
-                      child: const Text('Play'),
-                    ),
-                    const SizedBox(height: 16),
-                    const Text(
-                      'Route the car. Deliver 12 people in 60 seconds.\n'
-                      'Tap a floor to move the elevator.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 14, color: Color(0xFFB3BDE0)),
-                    ),
-                  ],
+                  ),
                 ),
               ),
             ),
             Positioned(
               top: 8,
               right: 8,
-              child: IconButton(
-                tooltip: muted ? 'Unmute sounds' : 'Mute sounds',
-                isSelected: muted,
-                icon: Icon(muted ? Icons.volume_off : Icons.volume_up),
-                onPressed: onToggleMute,
+              child: Semantics(
+                label: muted ? 'Unmute sounds' : 'Mute sounds',
+                container: true,
+                child: IconButton(
+                  tooltip: muted ? 'Unmute sounds' : 'Mute sounds',
+                  isSelected: muted,
+                  icon: Icon(muted ? Icons.volume_off : Icons.volume_up),
+                  onPressed: onToggleMute,
+                ),
               ),
             ),
           ],

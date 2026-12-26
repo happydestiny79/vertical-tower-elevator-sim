@@ -197,3 +197,37 @@ silence on background (audio-focus lite), and automated soak/stability coverage.
 - `flutter test` → 26/26 pass, including new: mute toggle (persists + flips icon/tooltip),
   screen-reader label content (delivered/seconds/floor), 10-minute multi-round soak, and a
   bounded single round with aggressive spawns.
+
+## Pass 5 — Robustness & accessibility completeness
+
+**Branch:** `pass-5-robustness` → PR #5.
+**Why:** Continue Gate 2 hardening headlessly (no device). Close the gaps a real user
+hits: content unreachable at large text sizes, mute button not exposing a clean
+screen-reader label, and no proof that settings survive a restart.
+
+### Scope lock (this pass only)
+- **Menu overflow fix (bug found by test):** the menu was a fixed-height Column, so at
+  2× text on a 320×480 screen it overflowed by ~743px (content unreachable). Replaced with
+  a `LayoutBuilder` + `SingleChildScrollView` + `ConstrainedBox(minHeight: viewport)`
+  centered-scroll pattern: centered when it fits, scrollable when it doesn't.
+- **Mute semantics label:** added an explicit `Semantics(label: ..., container: true)` to the
+  mute button, consistent with its tooltip (action: "Mute sounds"/"Unmute sounds"). Fixed an
+  inverted label found during testing.
+- **Robustness tests:** menu at 2× text on 320×480; round at 1.5× text in landscape (800×360);
+  a 120-frame round soak with no exception; mute button semantics label; and a persistence
+  roundtrip that simulates a restart (best=9/muted=true → save/load → 12/false).
+- **Note:** the round is a single CustomPaint (no text widgets), so it can't overflow;
+  the landscape overflow was actually the menu at 1.5×/360px height — fixed by the same
+  scroll change.
+
+### Verification performed
+- `flutter analyze`: No issues found.
+- `flutter test`: 31/31 (added 5 robustness tests; both overflow tests now pass, proving the
+  fix; semantics label test passes; persistence-restart test passes).
+- Verified the overflow bug was real (RenderFlex overflow 743px/70px) and is resolved by the
+  same tests.
+
+### Remaining (honest, device-only or out of scope)
+- Real-device 5-minute soak, 60fps on mid-range, TalkBack/VoiceOver pass — still need hardware.
+- No text-scaling *clipping* control (Flutter scales system-wide; the menu now scrolls instead,
+  which is the correct behavior). No music bed / volume slider / platform audio-focus API.

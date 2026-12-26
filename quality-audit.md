@@ -57,3 +57,15 @@ haptics); Gate 2 (commercial hardening: device soak, 60fps, accessibility) still
 **Pass 4 average: ~7.4.** No dimension <5. Gate 1 satisfied; Gate 2 partially addressed
 (hardening features + automated soak) but the true device 5-minute soak, 60fps on mid-range,
 and a real accessibility (TalkBack/VoiceOver) pass remain open for a final check.
+
+## Pass 5 re-audit (robustness & a11y)
+
+| # | Dimension | Before | After | Note |
+|---|-----------|--------|-------|------|
+| 5 | Usability / Responsiveness | 6 | 8 | Fixed real menu overflow at 2× text (743px) and landscape 1.5× (70px); content now scrolls instead of being cut off. 5 new robustness tests. |
+| 6 | Bug-free / Stability | 8 | 8 | 120-frame round soak, no exceptions; persistence roundtrip verified. |
+| 8 | Accessibility & Controls | 8 | 9 | Explicit, consistent screen-reader label on the mute button (was inverted). All controls still labeled. |
+
+**Pass 5 average: ~8.0.** No dimension <5. Gate 1 satisfied; Gate 2 hardening substantially
+addressed. Remaining Gate 2 items are device-only (real soak, 60fps, live screen-reader pass)
+and out of scope for headless work.
