@@ -35,23 +35,17 @@ jobs:
           cp -r /tmp/gt/templates/* "$HOME/.local/share/godot/export_templates/${VS}/"
 
           # --- Android SDK ---
-          # Ubuntu runners ship a stub SDK at /usr/local/lib/android/sdk that may
-          # lack platform-tools/adb. Detect it; if adb is missing, install properly.
           SDK_DIR="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
           echo "SDK_DIR=$SDK_DIR"
-          ls -la "$SDK_DIR" 2>/dev/null || echo "SDK_DIR does not exist"
 
           if [ ! -x "$SDK_DIR/platform-tools/adb" ]; then
             echo "adb missing at $SDK_DIR/platform-tools/adb -> installing Android SDK packages"
 
-            # Prefer sdkmanager if command-line tools are present
             SDKMGR="$SDK_DIR/cmdline-tools/latest/bin/sdkmanager"
             if [ ! -x "$SDKMGR" ]; then
               wget -q "https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip" -O /tmp/cmdline.zip
-              mkdir -p "$SDK_DIR/cmdline-tools"
-              rm -rf /tmp/ct && unzip -q /tmp/cmdline.zip -d /tmp/ct
-              # cmdline-tools expects a "latest" folder layout
               mkdir -p "$SDK_DIR/cmdline-tools/latest"
+              rm -rf /tmp/ct && unzip -q /tmp/cmdline.zip -d /tmp/ct
               mv /tmp/ct/cmdline-tools/* "$SDK_DIR/cmdline-tools/latest/"
             fi
             SDKMGR="$SDK_DIR/cmdline-tools/latest/bin/sdkmanager"
@@ -105,10 +99,28 @@ jobs:
           [ -d "$SDK_DIR/build-tools" ] || MISSING="$MISSING build-tools"
           if [ -n "$MISSING" ]; then
             echo "FAIL: missing:$MISSING"
-            echo "--- SDK contents ---"
             ls -laR "$SDK_DIR" 2>/dev/null | head -100
             exit 1
           fi
           echo "OK: android_debug.apk, adb, build-tools all present"
           "$SDK_DIR/platform-tools/adb version" || true
           ls "$SDK_DIR/build-tools/"
+
+      - name: Import & Export
+        run: |
+          set -x
+          mkdir -p builds/android
+          godot --headless --import --quit 2>&1 || true
+          godot --headless --install-android-build-template --quit 2>&1 || true
+          # Capture stderr so Godot's actual configuration errors are visible in the log
+          godot --headless --export-debug "Android" builds/android/VerticalTower.apk 2>&1
+          echo "✓ DONE"
+          ls -la builds/android/
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: vertical-tower-apk
+          path: builds/android/*.apk
+          retention-days: 7
+          if-no-files-found: warn
