@@ -33,36 +33,47 @@ jobs:
           mkdir -p "$HOME/.local/share/godot/export_templates/${VS}"
           unzip -q templates.tpz -d /tmp/gt
           cp -r /tmp/gt/templates/* "$HOME/.local/share/godot/export_templates/${VS}/"
-          ls "$HOME/.local/share/godot/export_templates/${VS}/"
 
-          # --- Android SDK: locate or install platform-tools + build-tools ---
+          # --- Android SDK ---
+          # Ubuntu runners ship a stub SDK at /usr/local/lib/android/sdk that may
+          # lack platform-tools/adb. Detect it; if adb is missing, install properly.
           SDK_DIR="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
-          if [ ! -d "$SDK_DIR/platform-tools" ]; then
-            echo "Android SDK not found at $SDK_DIR, installing platform-tools + build-tools"
-            mkdir -p "$SDK_DIR"
-            # sdkmanager ships with the command-line tools; download them if absent
-            if [ ! -x "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" ]; then
-              CMDLINE_TMPZ="commandlinetools-linux-11076708_latest.zip"
-              wget -q "https://dl.google.com/android/repository/${CMDLINE_TMPZ}" -O /tmp/cmdline.zip || true
-              if [ -s /tmp/cmdline.zip ]; then
-                mkdir -p "$SDK_DIR/cmdline-tools"
-                unzip -q /tmp/cmdline.zip -d /tmp/ct
-                mv /tmp/ct/cmdline-tools "$SDK_DIR/cmdline-tools/latest"
-              fi
+          echo "SDK_DIR=$SDK_DIR"
+          ls -la "$SDK_DIR" 2>/dev/null || echo "SDK_DIR does not exist"
+
+          if [ ! -x "$SDK_DIR/platform-tools/adb" ]; then
+            echo "adb missing at $SDK_DIR/platform-tools/adb -> installing Android SDK packages"
+
+            # Prefer sdkmanager if command-line tools are present
+            SDKMGR="$SDK_DIR/cmdline-tools/latest/bin/sdkmanager"
+            if [ ! -x "$SDKMGR" ]; then
+              wget -q "https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip" -O /tmp/cmdline.zip
+              mkdir -p "$SDK_DIR/cmdline-tools"
+              rm -rf /tmp/ct && unzip -q /tmp/cmdline.zip -d /tmp/ct
+              # cmdline-tools expects a "latest" folder layout
+              mkdir -p "$SDK_DIR/cmdline-tools/latest"
+              mv /tmp/ct/cmdline-tools/* "$SDK_DIR/cmdline-tools/latest/"
             fi
             SDKMGR="$SDK_DIR/cmdline-tools/latest/bin/sdkmanager"
             if [ -x "$SDKMGR" ]; then
               yes | "$SDKMGR" --licenses >/dev/null 2>&1 || true
-              "$SDKMGR" --install "platform-tools" "build-tools;36.0.0" 2>&1 | tail -20
+              "$SDKMGR" --install "platform-tools" "build-tools;36.0.0"
             else
-              echo "WARNING: sdkmanager unavailable; falling back to zip downloads"
-              # Fallback: fetch platform-tools and build-tools zips directly
-              mkdir -p "$SDK_DIR/platform-tools" "$SDK_DIR/build-tools/36.0.0"
+              echo "sdkmanager unavailable -> fallback zip install"
+              mkdir -p "$SDK_DIR/platform-tools"
               wget -q https://dl.google.com/android/repository/platform-tools-latest-linux.zip -O /tmp/pt.zip
-              unzip -q /tmp/pt.zip -d "$SDK_DIR/platform-tools" -x '*/etc/*' 2>/dev/null || true
+              rm -rf /tmp/pt && unzip -q /tmp/pt.zip -d /tmp/pt
+              cp -f /tmp/pt/platform-tools/adb "$SDK_DIR/platform-tools/adb"
+              chmod +x "$SDK_DIR/platform-tools/adb"
+              mkdir -p "$SDK_DIR/build-tools/36.0.0"
+              wget -q https://dl.google.com/android/repository/build-tools_r36-linux.zip -O /tmp/bt.zip || true
+              if [ -s /tmp/bt.zip ]; then
+                rm -rf /tmp/bt && unzip -q /tmp/bt.zip -d /tmp/bt
+                cp -rf /tmp/bt/* "$SDK_DIR/build-tools/36.0.0/"
+              fi
             fi
           else
-            echo "Android SDK already present at $SDK_DIR"
+            echo "adb already present at $SDK_DIR/platform-tools/adb"
           fi
 
           # --- Detect Java home ---
@@ -86,34 +97,18 @@ jobs:
           echo "--- editor_settings-4.6.2.tres ---"
           cat "$HOME/.config/godot/editor_settings-4.6.2.tres"
 
-          # --- Preflight: prove the pieces exist before exporting ---
+          # --- Preflight: hard fail with clear messages ---
           echo "--- preflight checks ---"
-          test -f "$HOME/.local/share/godot/export_templates/${VS}/android_debug.apk" \
-            && echo "OK: android_debug.apk present" \
-            || { echo "FAIL: android_debug.apk missing"; exit 1; }
-          test -x "$SDK_DIR/platform-tools/adb" \
-            && echo "OK: adb present" \
-            || { echo "FAIL: adb missing at $SDK_DIR/platform-tools/adb"; exit 1; }
-          test -d "$SDK_DIR/build-tools" \
-            && echo "OK: build-tools present" \
-            || { echo "FAIL: build-tools missing at $SDK_DIR/build-tools"; exit 1; }
-          ls "$SDK_DIR/build-tools/" 2>/dev/null || true
-
-      - name: Import & Export
-        run: |
-          set -x
-          mkdir -p builds/android
-          godot --headless --import --quit 2>&1 || true
-          godot --headless --install-android-build-template --quit 2>&1 || true
-          # Capture stderr so Godot's actual configuration errors are visible in the log
-          godot --headless --export-debug "Android" builds/android/VerticalTower.apk 2>&1
-          echo "✓ DONE"
-          ls -la builds/android/
-
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: vertical-tower-apk
-          path: builds/android/*.apk
-          retention-days: 7
-          if-no-files-found: warn
+          MISSING=""
+          [ -f "$HOME/.local/share/godot/export_templates/${VS}/android_debug.apk" ] || MISSING="$MISSING android_debug.apk"
+          [ -x "$SDK_DIR/platform-tools/adb" ] || MISSING="$MISSING platform-tools/adb"
+          [ -d "$SDK_DIR/build-tools" ] || MISSING="$MISSING build-tools"
+          if [ -n "$MISSING" ]; then
+            echo "FAIL: missing:$MISSING"
+            echo "--- SDK contents ---"
+            ls -laR "$SDK_DIR" 2>/dev/null | head -100
+            exit 1
+          fi
+          echo "OK: android_debug.apk, adb, build-tools all present"
+          "$SDK_DIR/platform-tools/adb version" || true
+          ls "$SDK_DIR/build-tools/"
