@@ -250,3 +250,29 @@ on a small screen asserting the correct copy and that a loss does not show "New 
 
 ### Verification performed
 - `flutter analyze`: no issues. `flutter test`: 35/35 (26 prior + 5 Pass 5 + 4 Pass 6).
+
+## Pass 7 — End-to-end win integration
+
+**Branch:** `pass-7-win-integration` → PR #7.
+**Why:** Prove the full win path through the real UI: a round reaches a win → the real
+RoundScreen finishes it → ResultsScreen shows "You win!" + "New best!" → the best is
+persisted → a fresh app restores it on the menu. Previously the win condition was only
+unit-tested at the logic level; the UI wiring and persistence were not covered together.
+
+### Scope lock (this pass only)
+- `RoundScreen` accepts an optional injected `TowerLogic` (defaults to the seeded round) —
+  a small, prod-safe seam for integration tests.
+- **Bug found & fixed (precedence):** the State initializer
+  `widget.logic ?? TowerLogic()..seed()..reset()` cascaded the reset over the whole
+  `??`, which RESET the injected logic (that's why the injected logic came back
+  `delivered=0, won=false` despite being the same object). Fixed with explicit parens:
+  `widget.logic ?? (TowerLogic()..seed()..reset())`. The integration test caught it.
+- Integration test: build a deterministic won logic (12 people 0→9, 3 trips, capacity 4),
+  inject it into the real RoundScreen, pump through the win celebration + finish, assert
+  "You win!" / "New best!" / "12 delivered", assert best persisted (12), then relaunch
+  TowerApp and assert the menu shows "Best: 12 delivered".
+
+### Verification performed
+- `flutter analyze`: no issues. `flutter test`: **36/36 pass** (35 prior + this integration).
+- The test genuinely drives the real RoundScreen ticker, finish, ResultsScreen, persistence,
+  and menu-restore — not a stub.

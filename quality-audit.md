@@ -80,3 +80,13 @@ and out of scope for headless work.
 **Pass 6 average: ~8.0.** No dimension <5. Gate 1 satisfied; Gate 2 hardening nearly
 complete headlessly. Remaining Gate 2 items are device-only (real soak, 60fps, live
 screen-reader pass).
+
+## Pass 7 re-audit (end-to-end win)
+
+| # | Dimension | Before | After | Note |
+|---|-----------|--------|-------|------|
+| 6 | Bug-free / Stability | 8 | 9 | New end-to-end win integration (win→results→persist→menu restore). Caught & fixed a real precedence bug that was resetting injected logic. 36/36 tests. |
+| 10 | Commercial Readiness Signals | 4 | 4 | Unchanged (no store assets/privacy story). |
+
+**Pass 7 average: ~8.0.** No dimension <5. Gate 1 satisfied. Remaining Gate 2 items are
+device-only (real soak, 60fps, live screen-reader pass) plus store/release packaging.
