@@ -94,4 +94,48 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Best: 12 delivered'), findsOneWidget);
   });
+
+  testWidgets('idle round times out -> Time.s up, best unchanged, no new best',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({'best_deliveries': 10});
+    // Idle car: never routes, so the round times out with 0 delivered.
+    final idle = TowerLogic()..seed(99)..reset();
+
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: Center(
+          child: Builder(
+            builder: (context) => ElevatedButton(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => RoundScreen(logic: idle)),
+              ),
+              child: const Text('Start round'),
+            ),
+          ),
+        ),
+      ),
+    ));
+
+    await tester.tap(find.text('Start round'));
+    for (var i = 0; i < 30 && find.byType(RoundScreen).evaluate().isEmpty; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.byType(RoundScreen), findsOneWidget);
+
+    // Pump through the full 60s + finish (explicit pumps; live ticker).
+    var sawResults = false;
+    for (var i = 0; i < 140 && !sawResults; i++) {
+      await tester.pump(const Duration(milliseconds: 500));
+      sawResults = find.byType(ResultsScreen).evaluate().isNotEmpty;
+    }
+    expect(sawResults, isTrue, reason: 'idle round did not time out to results');
+
+    expect(find.text("Time's up"), findsOneWidget);
+    expect(find.text('New best!'), findsNothing);
+    expect(find.text('Best: 10'), findsOneWidget);
+
+    // A loss must not lower or reset the best.
+    final stored = await ProgressionStore.load();
+    expect(stored.bestDeliveries, 10);
+  });
 }
