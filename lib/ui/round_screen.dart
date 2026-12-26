@@ -2,13 +2,20 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
+import '../audio/sfx.dart';
 import '../logic/round_result.dart';
-import '../ui/results_screen.dart';
 import '../logic/tower_logic.dart';
 import '../persistence/progression_store.dart';
+import 'results_screen.dart';
 
 /// The game itself: full-screen tower + HUD, tap a floor to route the car.
+///
+/// Pass 3 feel: arrival pulse, idle bobbing, a win ring burst with a short
+/// celebration beat (so the FX is actually visible), tap/deliver sounds, and
+/// haptics. All feedback is non-blocking and failure-tolerant — audio/haptics
+/// must never break or stall the round.
 class RoundScreen extends StatefulWidget {
   const RoundScreen({super.key});
 
@@ -20,9 +27,17 @@ class _RoundScreenState extends State<RoundScreen> with WidgetsBindingObserver {
   late final TowerLogic logic = TowerLogic()..seed(12345)..reset();
 
   Timer? _ticker;
+  Timer? _celebrationTimer;
   bool _paused = false;
   bool _finished = false;
+  bool _celebrating = false;
   int _bestBefore = 0;
+
+  // Feel state.
+  double _feelClock = 0.0; // advances even after game over (drives FX)
+  double _pulse = 0.0; // arrival pulse, decays 0..1
+  bool _wasMoving = false;
+  double? _winAt; // feel-clock time of the win, for the ring burst
 
   @override
   void initState() {
@@ -41,6 +56,8 @@ class _RoundScreenState extends State<RoundScreen> with WidgetsBindingObserver {
   @override
   void dispose() {
     _ticker?.cancel();
+    _celebrationTimer?.cancel();
+    Sfx.stop();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -52,6 +69,8 @@ class _RoundScreenState extends State<RoundScreen> with WidgetsBindingObserver {
     _paused = shouldPause;
     if (_paused) {
       _ticker?.cancel();
+      _celebrationTimer?.cancel();
+      _celebrating = false;
     } else {
       _startTicker();
     }
@@ -62,8 +81,40 @@ class _RoundScreenState extends State<RoundScreen> with WidgetsBindingObserver {
     _ticker = Timer.periodic(const Duration(milliseconds: 16), (_) {
       if (!mounted || _paused || _finished) return;
       setState(() {
+        _feelClock += 1 / 60;
+        final prevDelivered = logic.delivered;
         logic.update(1 / 60);
-        if (logic.gameOver) _finishRound();
+
+        // Arrival pulse when the car comes to rest.
+        if (_wasMoving && !logic.moving) _pulse = 1.0;
+        _wasMoving = logic.moving;
+        _pulse = (_pulse - (1 / 60) * 2.2).clamp(0.0, 1.0);
+
+        // Delivery feedback (count went up).
+        if (logic.delivered > prevDelivered) {
+          Sfx.deliver();
+          HapticFeedback.lightImpact();
+        }
+
+        // Win: celebrate on a separate beat so the rings are visible.
+        if (logic.won && !_celebrating) {
+          _celebrating = true;
+          _winAt = _feelClock;
+          Sfx.win();
+          HapticFeedback.heavyImpact();
+          _celebrationTimer = Timer(
+            const Duration(milliseconds: 1500),
+            _finishRound,
+          );
+          return;
+        }
+
+        // Time out: immediate result with a low tone.
+        if (logic.gameOver && !_celebrating) {
+          Sfx.lose();
+          HapticFeedback.mediumImpact();
+          _finishRound();
+        }
       });
     });
   }
@@ -71,6 +122,7 @@ class _RoundScreenState extends State<RoundScreen> with WidgetsBindingObserver {
   void _finishRound() {
     if (_finished) return;
     _finished = true;
+    _celebrationTimer?.cancel();
     final result = RoundResult(
       won: logic.won,
       delivered: logic.delivered,
@@ -94,6 +146,8 @@ class _RoundScreenState extends State<RoundScreen> with WidgetsBindingObserver {
     final idx = ((local.dy - hudTop) / floorH).floor();
     if (idx >= 0 && idx < TowerLogic.floorCount) {
       setState(() => logic.moveToFloor(idx));
+      Sfx.tap();
+      HapticFeedback.selectionClick();
     }
   }
 
@@ -107,7 +161,7 @@ class _RoundScreenState extends State<RoundScreen> with WidgetsBindingObserver {
           return GestureDetector(
             onTapDown: (d) => _tap(d.localPosition, size),
             child: CustomPaint(
-              painter: _TowerPainter(logic),
+              painter: _TowerPainter(logic, _pulse, _winAt, _feelClock),
               size: size,
             ),
           );
@@ -118,9 +172,12 @@ class _RoundScreenState extends State<RoundScreen> with WidgetsBindingObserver {
 }
 
 class _TowerPainter extends CustomPainter {
-  _TowerPainter(this.logic);
+  _TowerPainter(this.logic, this.pulse, this.winAt, this.feelClock);
 
   final TowerLogic logic;
+  final double pulse;
+  final double? winAt;
+  final double feelClock;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -154,14 +211,15 @@ class _TowerPainter extends CustomPainter {
       tp.paint(canvas, Offset(24, y + 8));
     }
 
-    // Elevator car
+    // Elevator car (with arrival pulse scale).
     final carH = floorH * 0.62;
     final here = logic.floorPos.round();
     final cy = hudTop + here * floorH - carH * 0.5;
+    final scale = 1.0 + pulse * 0.08;
     final carRect = Rect.fromCenter(
       center: Offset(cx, cy + carH / 2),
-      width: 120,
-      height: carH,
+      width: 120 * scale,
+      height: carH * scale,
     );
     canvas.drawRect(carRect, Paint()..color = const Color(0xFFF2BF3F));
     canvas.drawRect(
@@ -172,10 +230,32 @@ class _TowerPainter extends CustomPainter {
         ..strokeWidth = 2,
     );
 
-    // People waiting at their floor
+    // Win ring burst: expanding, fading rings from the car (runs on its own
+    // clock so it stays visible during the celebration beat).
+    if (winAt != null) {
+      final t = (feelClock - winAt!).clamp(0.0, 1.4) / 1.4;
+      if (t >= 0 && t < 1) {
+        for (var r = 0; r < 3; r++) {
+          final lag = (t + r * 0.12).clamp(0.0, 1.0);
+          final radius = 40 + lag * (w * 0.55);
+          canvas.drawCircle(
+            Offset(cx, cy + carH / 2),
+            radius,
+            Paint()
+              ..color = const Color(0xFFF2BF3F)
+                  .withValues(alpha: (1 - lag) * 0.5)
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 3 * (1 - lag) + 1,
+          );
+        }
+      }
+    }
+
+    // People waiting at their floor (gentle bob).
+    final bob = math.sin(feelClock * 3.0) * 2.0;
     for (final p in logic.people) {
       if (p.inCar) continue;
-      final y = hudTop + p.from * floorH;
+      final y = hudTop + p.from * floorH + bob;
       final hue = (p.id * 0.61803398875) % 1.0;
       canvas.drawCircle(
         Offset(w - 96, y),
@@ -232,5 +312,9 @@ class _TowerPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _TowerPainter old) => old.logic != logic;
+  bool shouldRepaint(covariant _TowerPainter old) =>
+      old.logic != logic ||
+      old.pulse != pulse ||
+      old.winAt != winAt ||
+      old.feelClock != feelClock;
 }
