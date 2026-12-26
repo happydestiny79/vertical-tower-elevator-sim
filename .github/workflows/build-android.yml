@@ -21,26 +21,22 @@ jobs:
           GODOT_VER=4.6.2
           VS="${GODOT_VER}.stable"
 
-          # --- Godot binary ---
           wget -q "https://github.com/godotengine/godot/releases/download/${GODOT_VER}-stable/Godot_v${GODOT_VER}-stable_linux.x86_64.zip" -O godot.zip
           unzip -q godot.zip
           mv "Godot_v${GODOT_VER}-stable_linux.x86_64" godot
           chmod +x godot
           sudo mv godot /usr/local/bin/godot
 
-          # --- Export templates ---
           wget -q "https://github.com/godotengine/godot/releases/download/${GODOT_VER}-stable/Godot_v${GODOT_VER}-stable_export_templates.tpz" -O templates.tpz
           mkdir -p "$HOME/.local/share/godot/export_templates/${VS}"
           unzip -q templates.tpz -d /tmp/gt
           cp -r /tmp/gt/templates/* "$HOME/.local/share/godot/export_templates/${VS}/"
 
-          # --- Android SDK ---
           SDK_DIR="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
           echo "SDK_DIR=$SDK_DIR"
 
           if [ ! -x "$SDK_DIR/platform-tools/adb" ]; then
-            echo "adb missing at $SDK_DIR/platform-tools/adb -> installing Android SDK packages"
-
+            echo "adb missing -> installing Android SDK packages"
             SDKMGR="$SDK_DIR/cmdline-tools/latest/bin/sdkmanager"
             if [ ! -x "$SDKMGR" ]; then
               wget -q "https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip" -O /tmp/cmdline.zip
@@ -67,10 +63,9 @@ jobs:
               fi
             fi
           else
-            echo "adb already present at $SDK_DIR/platform-tools/adb"
+            echo "adb already present"
           fi
 
-          # --- Detect Java home ---
           JAVA_PATH=$(readlink -f "$(which java)" 2>/dev/null || echo "")
           if [ -n "$JAVA_PATH" ]; then
             JAVA_HOME_DETECTED=$(dirname "$(dirname "$JAVA_PATH")")
@@ -79,7 +74,6 @@ jobs:
           fi
           echo "Detected JAVA_HOME: $JAVA_HOME_DETECTED"
 
-          # --- Write editor settings (Godot reads editor_settings-<full version>.tres) ---
           mkdir -p "$HOME/.config/godot"
           cat > "$HOME/.config/godot/editor_settings-4.6.2.tres" << EOF
           [editor_settings]
@@ -88,33 +82,31 @@ jobs:
           android/android_sdk_path="${SDK_DIR}"
           android/adb_path="${SDK_DIR}/platform-tools/adb"
           EOF
-          echo "--- editor_settings-4.6.2.tres ---"
-          cat "$HOME/.config/godot/editor_settings-4.6.2.tres"
 
-          # --- Preflight: hard fail with clear messages ---
-          echo "--- preflight checks ---"
+          # Preflight
           MISSING=""
           [ -f "$HOME/.local/share/godot/export_templates/${VS}/android_debug.apk" ] || MISSING="$MISSING android_debug.apk"
           [ -x "$SDK_DIR/platform-tools/adb" ] || MISSING="$MISSING platform-tools/adb"
           [ -d "$SDK_DIR/build-tools" ] || MISSING="$MISSING build-tools"
           if [ -n "$MISSING" ]; then
             echo "FAIL: missing:$MISSING"
-            ls -laR "$SDK_DIR" 2>/dev/null | head -100
             exit 1
           fi
-          echo "OK: android_debug.apk, adb, build-tools all present"
-          "$SDK_DIR/platform-tools/adb version" || true
+          echo "preflight OK"
           ls "$SDK_DIR/build-tools/"
 
-      - name: Import & Export
+      - name: Import & Export (verbose)
         run: |
           set -x
           mkdir -p builds/android
+          # Kill any stale Godot daemon/cache so the export starts clean
+          pkill -f "godot.*--headless" 2>/dev/null || true
+          rm -rf "$HOME/.cache/godot" 2>/dev/null || true
           godot --headless --import --quit 2>&1 || true
           godot --headless --install-android-build-template --quit 2>&1 || true
-          # Capture stderr so Godot's actual configuration errors are visible in the log
-          godot --headless --export-debug "Android" builds/android/VerticalTower.apk 2>&1
-          echo "✓ DONE"
+          # Verbose export: shows which settings/paths Godot actually resolves
+          godot --headless --verbose --export-debug "Android" builds/android/VerticalTower.apk 2>&1
+          echo "✓ DONE (exit $?)"
           ls -la builds/android/
 
       - name: Upload APK
