@@ -45,3 +45,15 @@ progression, persistence, one polished moment) is met, Gate 2 is not.
 **Pass 3 average: ~7.3** (from 6.9). Dimensions 3 and 4 improved; 10 still low by design
 (early slice). No dimension below 5. Gate 1 satisfied with a clear "wow" (win burst + audio +
 haptics); Gate 2 (commercial hardening: device soak, 60fps, accessibility) still needs Pass 4.
+
+## Pass 4 re-audit (hardening)
+
+| # | Dimension | Before | After | Note |
+|---|-----------|--------|-------|------|
+| 6 | Bug-free / Stability | 8 | 8 | Added soak tests (10 simulated min multi-round; bounded single round) + mute/semantics tests (26 total). Real-device soak still open. |
+| 8 | Accessibility & Controls | 6 | 8 | Semantics label on the play area (delivered/time/floor/result); mute button with tooltip. Still no text-scaling/haptic-for-all/screen-reader live updates (deliberate, not live). |
+| 10 | Commercial Readiness Signals | 4 | 4 | Unchanged — no store assets/privacy story. |
+
+**Pass 4 average: ~7.4.** No dimension <5. Gate 1 satisfied; Gate 2 partially addressed
+(hardening features + automated soak) but the true device 5-minute soak, 60fps on mid-range,
+and a real accessibility (TalkBack/VoiceOver) pass remain open for a final check.

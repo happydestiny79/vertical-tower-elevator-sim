@@ -163,3 +163,37 @@ Pass 2 delivered the menu/progression hook but no feel. This pass adds it.
 - No music bed, no volume settings, no audio focus handling (a call interrupts audio silently).
   Pass 4 (hardening) can add audio focus + a mute toggle if warranted.
 - Haptics are Android-effective; iOS gives light feedback. No haptics on web.
+
+## Pass 4 — Hardening: mute, accessibility, audio-focus, soak
+
+**Branch:** `pass-4-hardening` → PR to `master`.
+**Why:** Gate 2 hardening pass. Add a persisted mute, screen-reader semantics, audio
+silence on background (audio-focus lite), and automated soak/stability coverage.
+
+### Scope lock (this pass only)
+- **Mute toggle**: persisted (`muted` via `SettingsStore`), applied to `Sfx.muted`, button on
+  the main menu (volume up/off icon + tooltip). `Sfx.setMuted` stops playback and persists.
+- **Accessibility**: the round canvas is wrapped in a `Semantics` container with a live label
+  (delivered/total, time left, current floor, win/lose). Not a live region — avoids
+  screen-reader spam while updating ~60x/sec; users get current state on focus. Buttons keep
+  their text labels.
+- **Audio-focus lite**: `Sfx.stop()` when the app is paused (sounds don't keep playing
+  in the background). No platform audio-focus API / no music bed / no volume slider (gaps).
+- **Soak/stability tests**: (a) 10 simulated minutes across many rounds must terminate every
+  round and stay bounded; (b) a single round with aggressive spawns must terminate within the
+  limit. Plus a semantics label test and a mute persistence test.
+
+### Key decisions
+- Mute is a global `Sfx.muted` flag set at startup from `SettingsStore` and toggled from the
+  menu; it suppresses all SFX and stops any playing sound. Persisted, so it survives restarts.
+- Semantics label rebuilt each frame but not a live region (deliberate: a live region would
+  announce 60x/sec and be unusable). Documented as a deliberate trade-off.
+- Soak tests drive the pure logic with fixed seeds (deterministic, no rendering), which is
+  where long-run stability actually shows. Real-device 5-minute soak + 60fps still needs a
+  physical device and is noted as a remaining Gate 2 item.
+
+### Verification performed
+- `flutter analyze` → No issues found.
+- `flutter test` → 26/26 pass, including new: mute toggle (persists + flips icon/tooltip),
+  screen-reader label content (delivered/seconds/floor), 10-minute multi-round soak, and a
+  bounded single round with aggressive spawns.
