@@ -12,30 +12,50 @@ jobs:
     timeout-minutes: 30
 
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
-      - name: Install Godot
-        env:
-          GODOT_VER: 4.6.2
+      - name: Setup
         run: |
-          set -e
+          set -x
+          GODOT_VER=4.6.2
           VS="${GODOT_VER}.stable"
+          # Godot binary
           wget -q "https://github.com/godotengine/godot/releases/download/${GODOT_VER}-stable/Godot_v${GODOT_VER}-stable_linux.x86_64.zip" -O godot.zip
           unzip -q godot.zip
-          sudo mv "Godot_v${GODOT_VER}-stable_linux.x86_64" /usr/local/bin/godot
-          chmod +x /usr/local/bin/godot
+          mv "Godot_v${GODOT_VER}-stable_linux.x86_64" godot
+          chmod +x godot
+          sudo mv godot /usr/local/bin/godot
+          # Export templates
           wget -q "https://github.com/godotengine/godot/releases/download/${GODOT_VER}-stable/Godot_v${GODOT_VER}-stable_export_templates.tpz" -O templates.tpz
-          mkdir -p "$HOME/.local/share/godot/export_templates"
+          mkdir -p "$HOME/.local/share/godot/export_templates/${VS}"
           unzip -q templates.tpz -d /tmp/gt
           cp -r /tmp/gt/templates/* "$HOME/.local/share/godot/export_templates/${VS}/"
+          ls "$HOME/.local/share/godot/export_templates/${VS}/"
+          # Configure Godot editor settings for Android SDK
           mkdir -p "$HOME/.config/godot"
-          cat > "$HOME/.config/godot/editor_settings-${VS}.tres" <<EOF
+          # Detect the actual Java home from the runner
+          JAVA_PATH=$(readlink -f "$(which java)" 2>/dev/null || echo "")
+          if [ -n "$JAVA_PATH" ]; then
+            # Navigate up from java/bin/java to the JDK root
+            JAVA_HOME_DETECTED=$(dirname "$(dirname "$JAVA_PATH")")
+          else
+            JAVA_HOME_DETECTED="${JAVA_HOME:-/usr/lib/jvm/java-17-openjdk-amd64}"
+          fi
+          echo "Detected JAVA_HOME: $JAVA_HOME_DETECTED"
+          ls -la "$JAVA_HOME_DETECTED" 2>/dev/null || echo "WARNING: JAVA_HOME dir not found"
+          ls "$JAVA_HOME_DETECTED/bin/" 2>/dev/null || echo "WARNING: No bin/ in JAVA_HOME"
+          # NOTE: Godot reads editor_settings-<full version>.tres (e.g. 4.6.2.tres),
+          # NOT the export-template version string (4.6.2.stable.tres).
+          cat > "$HOME/.config/godot/editor_settings-4.6.2.tres" << EOF
           [editor_settings]
           version=4
-          android/java_sdk_path="/usr/lib/jvm/java-17-openjdk-amd64"
+          android/java_sdk_path="${JAVA_HOME_DETECTED}"
           android/android_sdk_path="/usr/local/lib/android/sdk"
           android/adb_path="/usr/local/lib/android/sdk/platform-tools/adb"
           EOF
+          echo "--- editor_settings-4.6.2.tres ---"
+          cat "$HOME/.config/godot/editor_settings-4.6.2.tres"
 
       - name: Import & Export
         run: |
@@ -44,6 +64,7 @@ jobs:
           godot --headless --import --quit 2>&1 || true
           godot --headless --install-android-build-template --quit 2>&1 || true
           godot --headless --export-debug "Android" builds/android/VerticalTower.apk
+          echo "✓ DONE"
           ls -la builds/android/
 
       - name: Upload APK
@@ -52,3 +73,4 @@ jobs:
           name: vertical-tower-apk
           path: builds/android/*.apk
           retention-days: 7
+          if-no-files-found: warn
