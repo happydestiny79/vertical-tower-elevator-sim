@@ -1,0 +1,54 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [master, main]
+  workflow_dispatch:
+
+jobs:
+  build-android:
+    name: Build Android APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Godot
+        env:
+          GODOT_VER: 4.6.2
+        run: |
+          set -e
+          VS="${GODOT_VER}.stable"
+          wget -q "https://github.com/godotengine/godot/releases/download/${GODOT_VER}-stable/Godot_v${GODOT_VER}-stable_linux.x86_64.zip" -O godot.zip
+          unzip -q godot.zip
+          sudo mv "Godot_v${GODOT_VER}-stable_linux.x86_64" /usr/local/bin/godot
+          chmod +x /usr/local/bin/godot
+          wget -q "https://github.com/godotengine/godot/releases/download/${GODOT_VER}-stable/Godot_v${GODOT_VER}-stable_export_templates.tpz" -O templates.tpz
+          mkdir -p "$HOME/.local/share/godot/export_templates"
+          unzip -q templates.tpz -d /tmp/gt
+          cp -r /tmp/gt/templates/* "$HOME/.local/share/godot/export_templates/${VS}/"
+          mkdir -p "$HOME/.config/godot"
+          cat > "$HOME/.config/godot/editor_settings-${VS}.tres" <<EOF
+          [editor_settings]
+          version=4
+          android/java_sdk_path="/usr/lib/jvm/java-17-openjdk-amd64"
+          android/android_sdk_path="/usr/local/lib/android/sdk"
+          android/adb_path="/usr/local/lib/android/sdk/platform-tools/adb"
+          EOF
+
+      - name: Import & Export
+        run: |
+          set -x
+          mkdir -p builds/android
+          godot --headless --import --quit 2>&1 || true
+          godot --headless --install-android-build-template --quit 2>&1 || true
+          godot --headless --export-debug "Android" builds/android/VerticalTower.apk
+          ls -la builds/android/
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: vertical-tower-apk
+          path: builds/android/*.apk
+          retention-days: 7
