@@ -1,3 +1,10 @@
 .godot/
 builds/android/
 *.tmp
+
+# Flutter build artifacts (local; CI rebuilds)
+build/
+.dart_tool/
+.idea/
+*.iml
+app-release.apk.sha1
