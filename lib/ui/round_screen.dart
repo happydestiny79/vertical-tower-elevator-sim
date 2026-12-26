@@ -71,6 +71,7 @@ class _RoundScreenState extends State<RoundScreen> with WidgetsBindingObserver {
       _ticker?.cancel();
       _celebrationTimer?.cancel();
       _celebrating = false;
+      Sfx.stop(); // audio-focus lite: silence on background
     } else {
       _startTicker();
     }
@@ -135,6 +136,12 @@ class _RoundScreenState extends State<RoundScreen> with WidgetsBindingObserver {
     );
   }
 
+  String _announcement() =>
+      'Round. Delivered ${logic.delivered} of ${logic.targetToWin}. '
+      'Time ${logic.timeLeft.toStringAsFixed(0)} seconds. '
+      'Elevator on floor ${logic.floorPos.round() + 1}. '
+      '${logic.gameOver ? (logic.won ? 'Round won.' : "Time's up.") : ''}';
+
   void _tap(Offset local, Size size) {
     if (_finished) return;
     const hudTop = 140.0;
@@ -160,9 +167,13 @@ class _RoundScreenState extends State<RoundScreen> with WidgetsBindingObserver {
           final size = constraints.biggest;
           return GestureDetector(
             onTapDown: (d) => _tap(d.localPosition, size),
-            child: CustomPaint(
-              painter: _TowerPainter(logic, _pulse, _winAt, _feelClock),
-              size: size,
+            child: Semantics(
+              container: true,
+              label: _announcement(),
+              child: CustomPaint(
+                painter: _TowerPainter(logic, _pulse, _winAt, _feelClock),
+                size: size,
+              ),
             ),
           );
         },
