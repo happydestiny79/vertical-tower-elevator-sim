@@ -58,4 +58,31 @@ void main() {
     expect(find.textContaining('delivered'), findsOneWidget);
     expect(find.textContaining('Best:'), findsOneWidget);
   });
+
+  testWidgets('volume slider changes audio volume and persists',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({'volume': 0.4});
+
+    await tester.pumpWidget(const TowerApp());
+    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pumpAndSettle();
+
+    final slider = tester.widget<Slider>(find.byType(Slider));
+    expect(slider.value, closeTo(0.4, 0.001));
+
+    // Drag the thumb up to a louder volume.
+    await tester.drag(find.byType(Slider), const Offset(120, 0));
+    await tester.pumpAndSettle();
+
+    expect(Sfx.volume, greaterThan(0.4)); // the slider changed the audio volume
+
+    // Wait for the async persistence to land, then verify it.
+    var prefs = await SharedPreferences.getInstance();
+    for (var i = 0; i < 30 && prefs.getDouble('volume') != Sfx.volume; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+      prefs = await SharedPreferences.getInstance();
+    }
+    expect(prefs.getDouble('volume'), closeTo(Sfx.volume, 0.001)); // persisted
+  });
 }

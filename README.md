@@ -20,6 +20,7 @@ flutter build apk --release
 - `lib/logic/tower_logic.dart` — pure game logic (mirrors `scripts/TowerLogic.gd`).
 - `lib/main.dart` — custom-painter UI + 60 Hz ticker; no extra dependencies.
 - `test/tower_logic_test.dart` — 6 unit tests, all passing.
+- Menu controls: mute (speaker button) and a volume slider, both persisted locally (shared_preferences).
 
 ## Godot implementation
 

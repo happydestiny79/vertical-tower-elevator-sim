@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
-/// Main menu: title, Play, current best, mute toggle, and the one-line rule.
+/// Main menu: title, Play, current best, mute + volume controls, and the
+/// one-line rule.
 ///
 /// The content is wrapped in a scroll view (centered when it fits, scrollable
 /// when it doesn't) so it stays reachable at large text sizes / short screens
@@ -11,14 +12,41 @@ class MainMenuScreen extends StatelessWidget {
     required this.bestDeliveries,
     required this.muted,
     required this.onToggleMute,
+    this.volume = 1.0,
+    this.onVolumeChanged,
   });
 
   final int bestDeliveries;
   final bool muted;
   final VoidCallback onToggleMute;
+  final double volume;
+  final ValueChanged<double>? onVolumeChanged;
 
   void _play(BuildContext context) {
     Navigator.of(context).pushNamed('/round');
+  }
+
+  Widget _volumeControl() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Text(
+          'Volume',
+          style: TextStyle(fontSize: 14, color: Color(0xFFB3BDE0)),
+        ),
+        const SizedBox(height: 4),
+        Semantics(
+          label: 'Volume',
+          child: Slider(
+            value: volume.clamp(0.0, 1.0),
+            min: 0,
+            max: 1,
+            onChanged: onVolumeChanged,
+            semanticFormatterCallback: (v) => '${(v * 100).round()}%',
+          ),
+        ),
+      ],
+    );
   }
 
   @override
@@ -94,6 +122,8 @@ class MainMenuScreen extends StatelessWidget {
                               color: Color(0xFFB3BDE0),
                             ),
                           ),
+                          const SizedBox(height: 24),
+                          if (onVolumeChanged != null) _volumeControl(),
                         ],
                       ),
                     ),
