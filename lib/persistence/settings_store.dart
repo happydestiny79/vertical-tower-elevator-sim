@@ -1,9 +1,10 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Persistence for small UI settings (currently just the mute toggle).
+/// Persistence for small UI settings (mute + volume).
 /// Thin wrapper so callers stay testable without platform channels.
 class SettingsStore {
   static const _mutedKey = 'muted';
+  static const _volumeKey = 'volume';
 
   static Future<bool> loadMuted() async {
     final prefs = await SharedPreferences.getInstance();
@@ -13,5 +14,15 @@ class SettingsStore {
   static Future<void> setMuted(bool muted) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_mutedKey, muted);
+  }
+
+  static Future<double> loadVolume() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getDouble(_volumeKey) ?? 1.0;
+  }
+
+  static Future<void> setVolume(double volume) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setDouble(_volumeKey, volume.clamp(0.0, 1.0));
   }
 }

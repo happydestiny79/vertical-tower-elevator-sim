@@ -45,8 +45,8 @@ class TowerApp extends StatelessWidget {
   }
 }
 
-/// Loads the persisted best + mute, then shows the menu. Mute is applied to
-/// [Sfx] as soon as it loads so the first tap is already honored.
+/// Loads the persisted best + mute + volume, then shows the menu. Mute/volume
+/// are applied to [Sfx] as soon as they load so the first tap is already honored.
 class _MenuGate extends StatefulWidget {
   const _MenuGate();
 
@@ -57,11 +57,13 @@ class _MenuGate extends StatefulWidget {
 class _MenuGateState extends State<_MenuGate> {
   late final Future<Progression> _best = ProgressionStore.load();
   bool? _muted;
+  double? _volume;
 
   @override
   void initState() {
     super.initState();
     _loadMuted();
+    _loadVolume();
   }
 
   Future<void> _loadMuted() async {
@@ -71,10 +73,24 @@ class _MenuGateState extends State<_MenuGate> {
     setState(() => _muted = muted);
   }
 
+  Future<void> _loadVolume() async {
+    final volume = await SettingsStore.loadVolume();
+    if (!mounted) return;
+    Sfx.volume = volume;
+    setState(() => _volume = volume);
+  }
+
   Future<void> _toggleMute() async {
     final next = !(_muted ?? false);
     setState(() => _muted = next);
     await Sfx.setMuted(next);
+  }
+
+  Future<void> _setVolume(double value) async {
+    final clamped = value.clamp(0.0, 1.0);
+    setState(() => _volume = clamped);
+    await Sfx.setVolume(clamped);
+    await SettingsStore.setVolume(clamped);
   }
 
   @override
@@ -90,7 +106,9 @@ class _MenuGateState extends State<_MenuGate> {
         return MainMenuScreen(
           bestDeliveries: snapshot.data!.bestDeliveries,
           muted: _muted ?? false,
+          volume: _volume ?? 1.0,
           onToggleMute: _toggleMute,
+          onVolumeChanged: _setVolume,
         );
       },
     );
