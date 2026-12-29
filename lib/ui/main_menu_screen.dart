@@ -14,6 +14,8 @@ class MainMenuScreen extends StatelessWidget {
     required this.onToggleMute,
     this.volume = 1.0,
     this.onVolumeChanged,
+    this.musicEnabled = true,
+    this.onToggleMusic,
   });
 
   final int bestDeliveries;
@@ -21,6 +23,8 @@ class MainMenuScreen extends StatelessWidget {
   final VoidCallback onToggleMute;
   final double volume;
   final ValueChanged<double>? onVolumeChanged;
+  final bool musicEnabled;
+  final VoidCallback? onToggleMusic;
 
   void _play(BuildContext context) {
     Navigator.of(context).pushNamed('/round');
@@ -134,15 +138,30 @@ class MainMenuScreen extends StatelessWidget {
             Positioned(
               top: 8,
               right: 8,
-              child: Semantics(
-                label: muted ? 'Unmute sounds' : 'Mute sounds',
-                container: true,
-                child: IconButton(
-                  tooltip: muted ? 'Unmute sounds' : 'Mute sounds',
-                  isSelected: muted,
-                  icon: Icon(muted ? Icons.volume_off : Icons.volume_up),
-                  onPressed: onToggleMute,
-                ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Semantics(
+                    label: muted ? 'Unmute sounds' : 'Mute sounds',
+                    child: IconButton(
+                      tooltip: muted ? 'Unmute sounds' : 'Mute sounds',
+                      isSelected: muted,
+                      icon: Icon(muted ? Icons.volume_off : Icons.volume_up),
+                      onPressed: onToggleMute,
+                    ),
+                  ),
+                  if (onToggleMusic != null)
+                    Semantics(
+                      label: musicEnabled ? 'Turn music off' : 'Turn music on',
+                      child: IconButton(
+                        key: const Key('music_toggle'),
+                        tooltip: musicEnabled ? 'Turn music off' : 'Turn music on',
+                        isSelected: musicEnabled,
+                        icon: Icon(musicEnabled ? Icons.music_note : Icons.music_off),
+                        onPressed: onToggleMusic,
+                      ),
+                    ),
+                ],
               ),
             ),
           ],

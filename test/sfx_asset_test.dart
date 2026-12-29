@@ -10,10 +10,11 @@ void main() {
     expect(Sfx.assetKey('deliver.wav'), 'assets/audio/deliver.wav');
     expect(Sfx.assetKey('win.wav'), 'assets/audio/win.wav');
     expect(Sfx.assetKey('lose.wav'), 'assets/audio/lose.wav');
+    expect(Sfx.assetKey('music_loop.wav'), 'assets/audio/music_loop.wav');
   });
 
   test('asset keys share one directory prefix (no bare-name keys)', () {
-    for (final f in ['tap.wav', 'deliver.wav', 'win.wav', 'lose.wav']) {
+    for (final f in ['tap.wav', 'deliver.wav', 'win.wav', 'lose.wav', 'music_loop.wav']) {
       expect(Sfx.assetKey(f), startsWith('assets/audio/'));
     }
   });

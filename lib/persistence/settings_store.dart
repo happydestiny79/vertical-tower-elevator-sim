@@ -25,4 +25,16 @@ class SettingsStore {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setDouble(_volumeKey, volume.clamp(0.0, 1.0));
   }
+
+  static const _musicKey = 'musicEnabled';
+
+  static Future<bool> loadMusicEnabled() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(_musicKey) ?? true;
+  }
+
+  static Future<void> setMusicEnabled(bool value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_musicKey, value);
+  }
 }
