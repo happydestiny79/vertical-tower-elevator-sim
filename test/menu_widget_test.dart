@@ -85,4 +85,31 @@ void main() {
     }
     expect(prefs.getDouble('volume'), closeTo(Sfx.volume, 0.001)); // persisted
   });
+
+  testWidgets('music toggle turns music on and persists', (tester) async {
+    SharedPreferences.setMockInitialValues({'musicEnabled': false});
+
+    await tester.pumpWidget(const TowerApp());
+    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pumpAndSettle();
+
+    expect(Sfx.musicEnabled, isFalse); // initial off from prefs
+    expect(find.byKey(const Key('music_toggle')), findsOneWidget);
+
+    // Tap to turn music on; the icon should reflect it.
+    await tester.tap(find.byKey(const Key('music_toggle')));
+    await tester.pumpAndSettle();
+
+    expect(Sfx.musicEnabled, isTrue);
+    expect(find.byIcon(Icons.music_note), findsOneWidget);
+
+    // Wait for the async persistence to land, then verify it.
+    var prefs = await SharedPreferences.getInstance();
+    for (var i = 0; i < 30 && prefs.getBool('musicEnabled') != Sfx.musicEnabled; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+      prefs = await SharedPreferences.getInstance();
+    }
+    expect(prefs.getBool('musicEnabled'), isTrue); // persisted
+  });
 }

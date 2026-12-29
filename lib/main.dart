@@ -58,26 +58,28 @@ class _MenuGateState extends State<_MenuGate> {
   late final Future<Progression> _best = ProgressionStore.load();
   bool? _muted;
   double? _volume;
+  bool? _musicEnabled;
 
   @override
   void initState() {
     super.initState();
-    _loadMuted();
-    _loadVolume();
+    _load();
   }
 
-  Future<void> _loadMuted() async {
+  Future<void> _load() async {
     final muted = await SettingsStore.loadMuted();
+    final volume = await SettingsStore.loadVolume();
+    final music = await SettingsStore.loadMusicEnabled();
     if (!mounted) return;
     Sfx.muted = muted;
-    setState(() => _muted = muted);
-  }
-
-  Future<void> _loadVolume() async {
-    final volume = await SettingsStore.loadVolume();
-    if (!mounted) return;
     Sfx.volume = volume;
-    setState(() => _volume = volume);
+    Sfx.musicEnabled = music;
+    await Sfx.sync(); // apply to players at startup (no persistence)
+    setState(() {
+      _muted = muted;
+      _volume = volume;
+      _musicEnabled = music;
+    });
   }
 
   Future<void> _toggleMute() async {
@@ -91,6 +93,13 @@ class _MenuGateState extends State<_MenuGate> {
     setState(() => _volume = clamped);
     await Sfx.setVolume(clamped);
     await SettingsStore.setVolume(clamped);
+  }
+
+  Future<void> _toggleMusic() async {
+    final next = !(_musicEnabled ?? true);
+    setState(() => _musicEnabled = next);
+    await Sfx.setMusicEnabled(next);
+    await SettingsStore.setMusicEnabled(next);
   }
 
   @override
@@ -109,6 +118,8 @@ class _MenuGateState extends State<_MenuGate> {
           volume: _volume ?? 1.0,
           onToggleMute: _toggleMute,
           onVolumeChanged: _setVolume,
+          musicEnabled: _musicEnabled ?? true,
+          onToggleMusic: _toggleMusic,
         );
       },
     );
