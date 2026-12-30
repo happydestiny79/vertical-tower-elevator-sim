@@ -16,31 +16,72 @@ void main() {
   runApp(const TowerApp());
 }
 
-class TowerApp extends StatelessWidget {
+class TowerApp extends StatefulWidget {
   const TowerApp({super.key});
 
   @override
+  State<TowerApp> createState() => _TowerAppState();
+}
+
+class _TowerAppState extends State<TowerApp> {
+  /// Global text scale (accessibility). Applied to all Material text via a
+  /// [MediaQuery] text scaler and passed to the canvas round screen explicitly
+  /// (its [TextPainter]s don't read [MediaQuery]).
+  double _textScale = 1.0;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadTextScale();
+  }
+
+  Future<void> _loadTextScale() async {
+    final v = await SettingsStore.loadTextScale();
+    if (!mounted) return;
+    setState(() => _textScale = v);
+  }
+
+  Future<void> _setTextScale(double value) async {
+    final clamped = value.clamp(SettingsStore.minTextScale, SettingsStore.maxTextScale);
+    setState(() => _textScale = clamped);
+    await SettingsStore.setTextScale(clamped);
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Vertical Tower & Elevator Sim',
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        brightness: Brightness.dark,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFFF2BF3F),
-          brightness: Brightness.dark,
-        ),
+    return MediaQuery(
+      data: MediaQuery.of(context).copyWith(
+        textScaler: TextScaler.linear(_textScale),
       ),
-      home: const _MenuGate(),
-      routes: {
-        '/round': (_) => const RoundScreen(),
-        '/results': (context) {
-          final args =
-              ModalRoute.of(context)!.settings.arguments as RoundResult?;
-          if (args == null) return const _MenuGate();
-          return ResultsScreen(result: args);
+      child: MaterialApp(
+        title: 'Vertical Tower & Elevator Sim',
+        debugShowCheckedModeBanner: false,
+        theme: ThemeData(
+          brightness: Brightness.dark,
+          colorScheme: ColorScheme.fromSeed(
+            seedColor: const Color(0xFFF2BF3F),
+            brightness: Brightness.dark,
+          ),
+        ),
+        home: _MenuGate(
+          textScale: _textScale,
+          onTextScaleChanged: _setTextScale,
+        ),
+        routes: {
+          '/round': (_) => RoundScreen(textScale: _textScale),
+          '/results': (context) {
+            final args =
+                ModalRoute.of(context)!.settings.arguments as RoundResult?;
+            if (args == null) {
+              return _MenuGate(
+                textScale: _textScale,
+                onTextScaleChanged: _setTextScale,
+              );
+            }
+            return ResultsScreen(result: args, textScale: _textScale);
+          },
         },
-      },
+      ),
     );
   }
 }
@@ -48,7 +89,10 @@ class TowerApp extends StatelessWidget {
 /// Loads the persisted best + mute + volume, then shows the menu. Mute/volume
 /// are applied to [Sfx] as soon as they load so the first tap is already honored.
 class _MenuGate extends StatefulWidget {
-  const _MenuGate();
+  const _MenuGate({required this.textScale, required this.onTextScaleChanged});
+
+  final double textScale;
+  final ValueChanged<double> onTextScaleChanged;
 
   @override
   State<_MenuGate> createState() => _MenuGateState();
@@ -120,6 +164,8 @@ class _MenuGateState extends State<_MenuGate> {
           onVolumeChanged: _setVolume,
           musicEnabled: _musicEnabled ?? true,
           onToggleMusic: _toggleMusic,
+          textScale: widget.textScale,
+          onTextScaleChanged: widget.onTextScaleChanged,
         );
       },
     );

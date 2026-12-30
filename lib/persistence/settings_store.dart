@@ -37,4 +37,21 @@ class SettingsStore {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_musicKey, value);
   }
+
+  // Text size (accessibility). Multiplicative scale on top of the base text
+  // styles; clamped to a sane range. Default 1.0 = system/asset sizes.
+  static const double minTextScale = 0.8;
+  static const double maxTextScale = 2.0;
+  static const _textScaleKey = 'textScale';
+
+  static Future<double> loadTextScale() async {
+    final prefs = await SharedPreferences.getInstance();
+    return (prefs.getDouble(_textScaleKey) ?? 1.0)
+        .clamp(minTextScale, maxTextScale);
+  }
+
+  static Future<void> setTextScale(double value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setDouble(_textScaleKey, value.clamp(minTextScale, maxTextScale));
+  }
 }

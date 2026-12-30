@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-/// Main menu: title, Play, current best, mute + volume controls, and the
-/// one-line rule.
+/// Main menu: title, Play, current best, mute + volume controls, text-size,
+/// and the one-line rule.
 ///
 /// The content is wrapped in a scroll view (centered when it fits, scrollable
 /// when it doesn't) so it stays reachable at large text sizes / short screens
@@ -16,6 +16,8 @@ class MainMenuScreen extends StatelessWidget {
     this.onVolumeChanged,
     this.musicEnabled = true,
     this.onToggleMusic,
+    this.textScale = 1.0,
+    this.onTextScaleChanged,
   });
 
   final int bestDeliveries;
@@ -25,6 +27,8 @@ class MainMenuScreen extends StatelessWidget {
   final ValueChanged<double>? onVolumeChanged;
   final bool musicEnabled;
   final VoidCallback? onToggleMusic;
+  final double textScale;
+  final ValueChanged<double>? onTextScaleChanged;
 
   void _play(BuildContext context) {
     Navigator.of(context).pushNamed('/round');
@@ -47,6 +51,44 @@ class MainMenuScreen extends StatelessWidget {
             max: 1,
             onChanged: onVolumeChanged,
             semanticFormatterCallback: (v) => '${(v * 100).round()}%',
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// Discrete text sizes. A dropdown (not a slider) so the menu keeps a single
+  /// slider, and so the value is always one of the listed sizes.
+  Widget _textSizeControl() {
+    final sizes = <double>[1.0, 1.25, 1.5, 1.75, 2.0];
+    if (!sizes.contains(textScale)) {
+      sizes..add(textScale)..sort();
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Text(
+          'Text size',
+          style: TextStyle(fontSize: 14, color: Color(0xFFB3BDE0)),
+        ),
+        const SizedBox(height: 4),
+        Semantics(
+          label: 'Text size',
+          child: DropdownButton<double>(
+            key: const Key('text_size_dropdown'),
+            value: textScale,
+            isExpanded: true,
+            items: sizes
+                .map((s) => DropdownMenuItem<double>(
+                      value: s,
+                      child: Text('${(s * 100).round()}%'),
+                    ))
+                .toList(),
+            onChanged: onTextScaleChanged == null
+                ? null
+                : (v) {
+                    if (v != null) onTextScaleChanged!(v);
+                  },
           ),
         ),
       ],
@@ -128,6 +170,7 @@ class MainMenuScreen extends StatelessWidget {
                           ),
                           const SizedBox(height: 24),
                           if (onVolumeChanged != null) _volumeControl(),
+                          if (onTextScaleChanged != null) _textSizeControl(),
                         ],
                       ),
                     ),
