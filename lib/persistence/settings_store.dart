@@ -68,4 +68,18 @@ class SettingsStore {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_reduceMotionKey, value);
   }
+
+  // Haptics (comfort/accessibility). When false, haptic feedback is skipped.
+  // Default true (haptics on), preserving current behavior.
+  static const _hapticsKey = 'hapticsEnabled';
+
+  static Future<bool> loadHapticsEnabled() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(_hapticsKey) ?? true;
+  }
+
+  static Future<void> setHapticsEnabled(bool value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_hapticsKey, value);
+  }
 }
