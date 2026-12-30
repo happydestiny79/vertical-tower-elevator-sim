@@ -5,6 +5,7 @@ import 'haptics.dart';
 import 'logic/progression.dart';
 import 'logic/round_result.dart';
 import 'persistence/progression_store.dart';
+import 'persistence/stats_store.dart';
 import 'persistence/settings_store.dart';
 import 'ui/main_menu_screen.dart';
 import 'ui/results_screen.dart';
@@ -116,7 +117,9 @@ class _TowerAppState extends State<TowerApp> {
 
 /// Loads the persisted best + mute + volume + reduce-motion + haptics, then
 /// shows the menu. Mute/volume/haptics are applied to [Sfx]/[Haptics] as soon
-/// as they load so the first interaction is already honored.
+/// as they load so the first interaction is already honored. Cumulative stats
+/// are loaded and refreshed whenever the menu becomes visible again (so they
+/// reflect rounds completed while a round/results screen was on top).
 class _MenuGate extends StatefulWidget {
   const _MenuGate({
     required this.textScale,
@@ -140,11 +143,32 @@ class _MenuGateState extends State<_MenuGate> {
   double? _volume;
   bool? _musicEnabled;
   bool? _hapticsEnabled;
+  Stats _menuStats = const Stats(rounds: 0, wins: 0);
+  bool _wasCurrent = false;
 
   @override
   void initState() {
     super.initState();
     _load();
+    _loadStats();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final isCurrent = ModalRoute.of(context)?.isCurrent ?? false;
+    if (isCurrent && !_wasCurrent) {
+      _wasCurrent = true;
+      _loadStats(); // refresh stats each time the menu becomes visible
+    } else if (!isCurrent) {
+      _wasCurrent = false;
+    }
+  }
+
+  Future<void> _loadStats() async {
+    final s = await StatsStore.load();
+    if (!mounted) return;
+    setState(() => _menuStats = s);
   }
 
   Future<void> _load() async {
@@ -216,6 +240,8 @@ class _MenuGateState extends State<_MenuGate> {
           onToggleReduceMotion: widget.onToggleReduceMotion,
           hapticsEnabled: _hapticsEnabled ?? true,
           onToggleHaptics: _toggleHaptics,
+          rounds: _menuStats.rounds,
+          wins: _menuStats.wins,
         );
       },
     );

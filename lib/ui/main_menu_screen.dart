@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-/// Main menu: title, Play, current best, mute + volume controls, text-size,
-/// reduce-motion, haptics, and the one-line rule.
+/// Main menu: title, Play, current best, cumulative stats, mute + volume
+/// controls, text-size, reduce-motion, haptics, and the one-line rule.
 ///
 /// The content is wrapped in a scroll view (centered when it fits, scrollable
 /// when it doesn't) so it stays reachable at large text sizes / short screens
@@ -22,6 +22,8 @@ class MainMenuScreen extends StatelessWidget {
     this.onToggleReduceMotion,
     this.hapticsEnabled = true,
     this.onToggleHaptics,
+    this.rounds = 0,
+    this.wins = 0,
   });
 
   final int bestDeliveries;
@@ -37,6 +39,8 @@ class MainMenuScreen extends StatelessWidget {
   final ValueChanged<bool>? onToggleReduceMotion;
   final bool hapticsEnabled;
   final ValueChanged<bool>? onToggleHaptics;
+  final int rounds;
+  final int wins;
 
   void _play(BuildContext context) {
     Navigator.of(context).pushNamed('/round');
@@ -199,6 +203,15 @@ class MainMenuScreen extends StatelessWidget {
                               style: const TextStyle(
                                 fontSize: 16,
                                 color: Color(0xFF99E6A6),
+                              ),
+                            ),
+                          if (rounds > 0)
+                            Text(
+                              'Rounds: $rounds    Wins: $wins',
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                fontSize: 16,
+                                color: Color(0xFF9EA6B8),
                               ),
                             ),
                           const SizedBox(height: 24),
