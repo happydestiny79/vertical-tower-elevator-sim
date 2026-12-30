@@ -29,10 +29,15 @@ class _TowerAppState extends State<TowerApp> {
   /// (its [TextPainter]s don't read [MediaQuery]).
   double _textScale = 1.0;
 
+  /// Reduce motion (accessibility). When true, non-essential entrance
+  /// animations are skipped (e.g. the results card). Persisted.
+  bool _reduceMotion = false;
+
   @override
   void initState() {
     super.initState();
     _loadTextScale();
+    _loadReduceMotion();
   }
 
   Future<void> _loadTextScale() async {
@@ -45,6 +50,17 @@ class _TowerAppState extends State<TowerApp> {
     final clamped = value.clamp(SettingsStore.minTextScale, SettingsStore.maxTextScale);
     setState(() => _textScale = clamped);
     await SettingsStore.setTextScale(clamped);
+  }
+
+  Future<void> _loadReduceMotion() async {
+    final v = await SettingsStore.loadReduceMotion();
+    if (!mounted) return;
+    setState(() => _reduceMotion = v);
+  }
+
+  Future<void> _toggleReduceMotion(bool value) async {
+    setState(() => _reduceMotion = value);
+    await SettingsStore.setReduceMotion(value);
   }
 
   @override
@@ -66,9 +82,14 @@ class _TowerAppState extends State<TowerApp> {
         home: _MenuGate(
           textScale: _textScale,
           onTextScaleChanged: _setTextScale,
+          reduceMotion: _reduceMotion,
+          onToggleReduceMotion: _toggleReduceMotion,
         ),
         routes: {
-          '/round': (_) => RoundScreen(textScale: _textScale),
+          '/round': (_) => RoundScreen(
+                textScale: _textScale,
+                reduceMotion: _reduceMotion,
+              ),
           '/results': (context) {
             final args =
                 ModalRoute.of(context)!.settings.arguments as RoundResult?;
@@ -76,9 +97,15 @@ class _TowerAppState extends State<TowerApp> {
               return _MenuGate(
                 textScale: _textScale,
                 onTextScaleChanged: _setTextScale,
+                reduceMotion: _reduceMotion,
+                onToggleReduceMotion: _toggleReduceMotion,
               );
             }
-            return ResultsScreen(result: args, textScale: _textScale);
+            return ResultsScreen(
+              result: args,
+              textScale: _textScale,
+              reduceMotion: _reduceMotion,
+            );
           },
         },
       ),
@@ -86,13 +113,21 @@ class _TowerAppState extends State<TowerApp> {
   }
 }
 
-/// Loads the persisted best + mute + volume, then shows the menu. Mute/volume
-/// are applied to [Sfx] as soon as they load so the first tap is already honored.
+/// Loads the persisted best + mute + volume + reduce-motion, then shows the
+/// menu. Mute/volume are applied to [Sfx] as soon as they load so the first
+/// tap is already honored.
 class _MenuGate extends StatefulWidget {
-  const _MenuGate({required this.textScale, required this.onTextScaleChanged});
+  const _MenuGate({
+    required this.textScale,
+    required this.onTextScaleChanged,
+    required this.reduceMotion,
+    required this.onToggleReduceMotion,
+  });
 
   final double textScale;
   final ValueChanged<double> onTextScaleChanged;
+  final bool reduceMotion;
+  final ValueChanged<bool> onToggleReduceMotion;
 
   @override
   State<_MenuGate> createState() => _MenuGateState();
@@ -166,6 +201,8 @@ class _MenuGateState extends State<_MenuGate> {
           onToggleMusic: _toggleMusic,
           textScale: widget.textScale,
           onTextScaleChanged: widget.onTextScaleChanged,
+          reduceMotion: widget.reduceMotion,
+          onToggleReduceMotion: widget.onToggleReduceMotion,
         );
       },
     );

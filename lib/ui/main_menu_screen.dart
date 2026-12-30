@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 /// Main menu: title, Play, current best, mute + volume controls, text-size,
-/// and the one-line rule.
+/// reduce-motion, and the one-line rule.
 ///
 /// The content is wrapped in a scroll view (centered when it fits, scrollable
 /// when it doesn't) so it stays reachable at large text sizes / short screens
@@ -18,6 +18,8 @@ class MainMenuScreen extends StatelessWidget {
     this.onToggleMusic,
     this.textScale = 1.0,
     this.onTextScaleChanged,
+    this.reduceMotion = false,
+    this.onToggleReduceMotion,
   });
 
   final int bestDeliveries;
@@ -29,6 +31,8 @@ class MainMenuScreen extends StatelessWidget {
   final VoidCallback? onToggleMusic;
   final double textScale;
   final ValueChanged<double>? onTextScaleChanged;
+  final bool reduceMotion;
+  final ValueChanged<bool>? onToggleReduceMotion;
 
   void _play(BuildContext context) {
     Navigator.of(context).pushNamed('/round');
@@ -89,6 +93,28 @@ class MainMenuScreen extends StatelessWidget {
                 : (v) {
                     if (v != null) onTextScaleChanged!(v);
                   },
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// Accessibility toggle: when on, non-essential entrance animations are
+  /// skipped. A Switch (not a slider) so the menu keeps a single slider.
+  Widget _reduceMotionControl() {
+    return Row(
+      children: [
+        const Text(
+          'Reduce motion',
+          style: TextStyle(fontSize: 14, color: Color(0xFFB3BDE0)),
+        ),
+        const Spacer(),
+        Semantics(
+          label: reduceMotion ? 'Animation on' : 'Reduce motion on',
+          child: Switch(
+            key: const Key('reduce_motion_switch'),
+            value: reduceMotion,
+            onChanged: onToggleReduceMotion,
           ),
         ),
       ],
@@ -171,6 +197,7 @@ class MainMenuScreen extends StatelessWidget {
                           const SizedBox(height: 24),
                           if (onVolumeChanged != null) _volumeControl(),
                           if (onTextScaleChanged != null) _textSizeControl(),
+                          if (onToggleReduceMotion != null) _reduceMotionControl(),
                         ],
                       ),
                     ),
