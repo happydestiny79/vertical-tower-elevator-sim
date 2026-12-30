@@ -8,6 +8,7 @@ import '../haptics.dart';
 import '../logic/round_result.dart';
 import '../logic/tower_logic.dart';
 import '../persistence/progression_store.dart';
+import '../persistence/stats_store.dart';
 import 'results_screen.dart';
 
 /// The game itself: full-screen tower + HUD, tap a floor to route the car.
@@ -16,7 +17,8 @@ import 'results_screen.dart';
 /// celebration beat (so the FX is actually visible), tap/deliver sounds, and
 /// haptics. All feedback is non-blocking and failure-tolerant — audio/haptics
 /// must never break or stall a round. Haptics go through [Haptics] so the
-/// menu toggle can gate them.
+/// menu toggle can gate them. Each finished round is recorded to [StatsStore]
+/// (rounds/wins) and the cumulative totals are shown on the results card.
 class RoundScreen extends StatefulWidget {
   const RoundScreen({super.key, this.logic, this.textScale = 1.0, this.reduceMotion = false});
 
@@ -45,6 +47,7 @@ class _RoundScreenState extends State<RoundScreen> with WidgetsBindingObserver {
   bool _finished = false;
   bool _celebrating = false;
   int _bestBefore = 0;
+  Stats _startStats = const Stats(rounds: 0, wins: 0);
 
   // Feel state.
   double _feelClock = 0.0; // advances even after game over (drives FX)
@@ -57,6 +60,7 @@ class _RoundScreenState extends State<RoundScreen> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _loadBest();
+    _loadStats();
     _startTicker();
   }
 
@@ -64,6 +68,12 @@ class _RoundScreenState extends State<RoundScreen> with WidgetsBindingObserver {
     final p = await ProgressionStore.load();
     if (!mounted) return;
     setState(() => _bestBefore = p.bestDeliveries);
+  }
+
+  Future<void> _loadStats() async {
+    final s = await StatsStore.load();
+    if (!mounted) return;
+    setState(() => _startStats = s);
   }
 
   @override
@@ -143,6 +153,9 @@ class _RoundScreenState extends State<RoundScreen> with WidgetsBindingObserver {
       bestBefore: _bestBefore,
     );
     ProgressionStore.save(result.updated);
+    // Record this round in the cumulative stats (fire-and-forget, like best).
+    final updated = _startStats.recordRound(won: result.won);
+    StatsStore.save(updated);
     if (!mounted) return;
     Navigator.of(context).pushReplacement(
       MaterialPageRoute<void>(
@@ -150,6 +163,7 @@ class _RoundScreenState extends State<RoundScreen> with WidgetsBindingObserver {
           result: result,
           textScale: widget.textScale,
           reduceMotion: widget.reduceMotion,
+          stats: updated,
         ),
       ),
     );
