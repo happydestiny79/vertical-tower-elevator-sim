@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'audio/sfx.dart';
+import 'haptics.dart';
 import 'logic/progression.dart';
 import 'logic/round_result.dart';
 import 'persistence/progression_store.dart';
@@ -113,9 +114,9 @@ class _TowerAppState extends State<TowerApp> {
   }
 }
 
-/// Loads the persisted best + mute + volume + reduce-motion, then shows the
-/// menu. Mute/volume are applied to [Sfx] as soon as they load so the first
-/// tap is already honored.
+/// Loads the persisted best + mute + volume + reduce-motion + haptics, then
+/// shows the menu. Mute/volume/haptics are applied to [Sfx]/[Haptics] as soon
+/// as they load so the first interaction is already honored.
 class _MenuGate extends StatefulWidget {
   const _MenuGate({
     required this.textScale,
@@ -138,6 +139,7 @@ class _MenuGateState extends State<_MenuGate> {
   bool? _muted;
   double? _volume;
   bool? _musicEnabled;
+  bool? _hapticsEnabled;
 
   @override
   void initState() {
@@ -149,15 +151,18 @@ class _MenuGateState extends State<_MenuGate> {
     final muted = await SettingsStore.loadMuted();
     final volume = await SettingsStore.loadVolume();
     final music = await SettingsStore.loadMusicEnabled();
+    final haptics = await SettingsStore.loadHapticsEnabled();
     if (!mounted) return;
     Sfx.muted = muted;
     Sfx.volume = volume;
     Sfx.musicEnabled = music;
+    Haptics.enabled = haptics;
     await Sfx.sync(); // apply to players at startup (no persistence)
     setState(() {
       _muted = muted;
       _volume = volume;
       _musicEnabled = music;
+      _hapticsEnabled = haptics;
     });
   }
 
@@ -179,6 +184,12 @@ class _MenuGateState extends State<_MenuGate> {
     setState(() => _musicEnabled = next);
     await Sfx.setMusicEnabled(next);
     await SettingsStore.setMusicEnabled(next);
+  }
+
+  Future<void> _toggleHaptics(bool value) async {
+    setState(() => _hapticsEnabled = value);
+    Haptics.enabled = value;
+    await SettingsStore.setHapticsEnabled(value);
   }
 
   @override
@@ -203,6 +214,8 @@ class _MenuGateState extends State<_MenuGate> {
           onTextScaleChanged: widget.onTextScaleChanged,
           reduceMotion: widget.reduceMotion,
           onToggleReduceMotion: widget.onToggleReduceMotion,
+          hapticsEnabled: _hapticsEnabled ?? true,
+          onToggleHaptics: _toggleHaptics,
         );
       },
     );

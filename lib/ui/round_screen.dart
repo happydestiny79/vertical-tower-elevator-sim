@@ -2,9 +2,9 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../audio/sfx.dart';
+import '../haptics.dart';
 import '../logic/round_result.dart';
 import '../logic/tower_logic.dart';
 import '../persistence/progression_store.dart';
@@ -15,7 +15,8 @@ import 'results_screen.dart';
 /// Pass 3 feel: arrival pulse, idle bobbing, a win ring burst with a short
 /// celebration beat (so the FX is actually visible), tap/deliver sounds, and
 /// haptics. All feedback is non-blocking and failure-tolerant — audio/haptics
-/// must never break or stall the round.
+/// must never break or stall a round. Haptics go through [Haptics] so the
+/// menu toggle can gate them.
 class RoundScreen extends StatefulWidget {
   const RoundScreen({super.key, this.logic, this.textScale = 1.0, this.reduceMotion = false});
 
@@ -106,7 +107,7 @@ class _RoundScreenState extends State<RoundScreen> with WidgetsBindingObserver {
         // Delivery feedback (count went up).
         if (logic.delivered > prevDelivered) {
           Sfx.deliver();
-          HapticFeedback.lightImpact();
+          Haptics.lightImpact();
         }
 
         // Win: celebrate on a separate beat so the rings are visible.
@@ -114,7 +115,7 @@ class _RoundScreenState extends State<RoundScreen> with WidgetsBindingObserver {
           _celebrating = true;
           _winAt = _feelClock;
           Sfx.win();
-          HapticFeedback.heavyImpact();
+          Haptics.heavyImpact();
           _celebrationTimer = Timer(
             const Duration(milliseconds: 1500),
             _finishRound,
@@ -125,7 +126,7 @@ class _RoundScreenState extends State<RoundScreen> with WidgetsBindingObserver {
         // Time out: immediate result with a low tone.
         if (logic.gameOver && !_celebrating) {
           Sfx.lose();
-          HapticFeedback.mediumImpact();
+          Haptics.mediumImpact();
           _finishRound();
         }
       });
@@ -172,7 +173,7 @@ class _RoundScreenState extends State<RoundScreen> with WidgetsBindingObserver {
     if (idx >= 0 && idx < TowerLogic.floorCount) {
       setState(() => logic.moveToFloor(idx));
       Sfx.tap();
-      HapticFeedback.selectionClick();
+      Haptics.selectionClick();
     }
   }
 

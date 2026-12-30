@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 /// Main menu: title, Play, current best, mute + volume controls, text-size,
-/// reduce-motion, and the one-line rule.
+/// reduce-motion, haptics, and the one-line rule.
 ///
 /// The content is wrapped in a scroll view (centered when it fits, scrollable
 /// when it doesn't) so it stays reachable at large text sizes / short screens
@@ -20,6 +20,8 @@ class MainMenuScreen extends StatelessWidget {
     this.onTextScaleChanged,
     this.reduceMotion = false,
     this.onToggleReduceMotion,
+    this.hapticsEnabled = true,
+    this.onToggleHaptics,
   });
 
   final int bestDeliveries;
@@ -33,6 +35,8 @@ class MainMenuScreen extends StatelessWidget {
   final ValueChanged<double>? onTextScaleChanged;
   final bool reduceMotion;
   final ValueChanged<bool>? onToggleReduceMotion;
+  final bool hapticsEnabled;
+  final ValueChanged<bool>? onToggleHaptics;
 
   void _play(BuildContext context) {
     Navigator.of(context).pushNamed('/round');
@@ -121,6 +125,28 @@ class MainMenuScreen extends StatelessWidget {
     );
   }
 
+  /// Comfort/accessibility toggle: when off, haptic feedback is skipped. A
+  /// Switch (not a slider), defaulting to on (current behavior).
+  Widget _hapticsControl() {
+    return Row(
+      children: [
+        const Text(
+          'Haptics',
+          style: TextStyle(fontSize: 14, color: Color(0xFFB3BDE0)),
+        ),
+        const Spacer(),
+        Semantics(
+          label: hapticsEnabled ? 'Haptics on' : 'Haptics off',
+          child: Switch(
+            key: const Key('haptics_switch'),
+            value: hapticsEnabled,
+            onChanged: onToggleHaptics,
+          ),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -198,6 +224,7 @@ class MainMenuScreen extends StatelessWidget {
                           if (onVolumeChanged != null) _volumeControl(),
                           if (onTextScaleChanged != null) _textSizeControl(),
                           if (onToggleReduceMotion != null) _reduceMotionControl(),
+                          if (onToggleHaptics != null) _hapticsControl(),
                         ],
                       ),
                     ),
