@@ -5,11 +5,14 @@ import 'round_screen.dart';
 
 /// End-of-round card: win/lose, deliveries, best, and a new-best badge.
 /// Enters with a quick scale+fade so the result feels like an event, not a
-/// static overlay.
+/// static overlay. [textScale] is applied once via a [MediaQuery] text scaler
+/// (the Text styles keep base sizes) and passed to "Play again" so the next
+/// round matches the menu size.
 class ResultsScreen extends StatefulWidget {
-  const ResultsScreen({super.key, required this.result});
+  const ResultsScreen({super.key, required this.result, this.textScale = 1.0});
 
   final RoundResult result;
+  final double textScale;
 
   @override
   State<ResultsScreen> createState() => _ResultsScreenState();
@@ -35,25 +38,33 @@ class _ResultsScreenState extends State<ResultsScreen>
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) => SingleChildScrollView(
-            child: ConstrainedBox(
-              constraints: BoxConstraints(minHeight: constraints.maxHeight),
-              child: Center(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 32,
-                    vertical: 24,
-                  ),
-                  child: AnimatedBuilder(
-                    animation: _c,
-                    builder: (context, child) => Transform.scale(
-                      scale: _pop.value,
-                      child: FadeTransition(opacity: _fade, child: child),
+    return MediaQuery(
+      data: MediaQuery.of(context).copyWith(
+        textScaler: TextScaler.linear(widget.textScale),
+      ),
+      child: Scaffold(
+        body: SafeArea(
+          child: LayoutBuilder(
+            builder: (context, constraints) => SingleChildScrollView(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                child: Center(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 32,
+                      vertical: 24,
                     ),
-                    child: _ResultsBody(result: widget.result),
+                    child: AnimatedBuilder(
+                      animation: _c,
+                      builder: (context, child) => Transform.scale(
+                        scale: _pop.value,
+                        child: FadeTransition(opacity: _fade, child: child),
+                      ),
+                      child: _ResultsBody(
+                        result: widget.result,
+                        textScale: widget.textScale,
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -66,9 +77,10 @@ class _ResultsScreenState extends State<ResultsScreen>
 }
 
 class _ResultsBody extends StatelessWidget {
-  const _ResultsBody({required this.result});
+  const _ResultsBody({required this.result, this.textScale = 1.0});
 
   final RoundResult result;
+  final double textScale;
 
   @override
   Widget build(BuildContext context) {
@@ -124,7 +136,9 @@ class _ResultsBody extends StatelessWidget {
         const SizedBox(height: 40),
         FilledButton(
           onPressed: () => Navigator.of(context).pushReplacement(
-            MaterialPageRoute<void>(builder: (_) => const RoundScreen()),
+            MaterialPageRoute<void>(
+              builder: (_) => RoundScreen(textScale: textScale),
+            ),
           ),
           style: FilledButton.styleFrom(
             minimumSize: const Size.fromHeight(60),

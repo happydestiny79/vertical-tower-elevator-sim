@@ -17,10 +17,14 @@ import 'results_screen.dart';
 /// haptics. All feedback is non-blocking and failure-tolerant — audio/haptics
 /// must never break or stall the round.
 class RoundScreen extends StatefulWidget {
-  const RoundScreen({super.key, this.logic});
+  const RoundScreen({super.key, this.logic, this.textScale = 1.0});
 
   /// Optional injected logic (tests only; defaults to a fresh seeded round).
   final TowerLogic? logic;
+
+  /// Text scale for the canvas HUD/floor numbers (the painter doesn't read
+  /// [MediaQuery], so the value is passed down explicitly).
+  final double textScale;
 
   @override
   State<RoundScreen> createState() => _RoundScreenState();
@@ -136,7 +140,9 @@ class _RoundScreenState extends State<RoundScreen> with WidgetsBindingObserver {
     ProgressionStore.save(result.updated);
     if (!mounted) return;
     Navigator.of(context).pushReplacement(
-      MaterialPageRoute<void>(builder: (_) => ResultsScreen(result: result)),
+      MaterialPageRoute<void>(
+        builder: (_) => ResultsScreen(result: result, textScale: widget.textScale),
+      ),
     );
   }
 
@@ -175,7 +181,13 @@ class _RoundScreenState extends State<RoundScreen> with WidgetsBindingObserver {
               container: true,
               label: _announcement(),
               child: CustomPaint(
-                painter: _TowerPainter(logic, _pulse, _winAt, _feelClock),
+                painter: _TowerPainter(
+                  logic,
+                  _pulse,
+                  _winAt,
+                  _feelClock,
+                  widget.textScale,
+                ),
                 size: size,
               ),
             ),
@@ -187,12 +199,13 @@ class _RoundScreenState extends State<RoundScreen> with WidgetsBindingObserver {
 }
 
 class _TowerPainter extends CustomPainter {
-  _TowerPainter(this.logic, this.pulse, this.winAt, this.feelClock);
+  _TowerPainter(this.logic, this.pulse, this.winAt, this.feelClock, this.textScale);
 
   final TowerLogic logic;
   final double pulse;
   final double? winAt;
   final double feelClock;
+  final double textScale;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -214,7 +227,8 @@ class _TowerPainter extends CustomPainter {
       ..color = const Color(0xFF3D4557)
       ..strokeWidth = 2;
 
-    final baseStyle = TextStyle(color: const Color(0xFF9EA6B8), fontSize: 22);
+    final baseStyle =
+        TextStyle(color: const Color(0xFF9EA6B8), fontSize: 22 * textScale);
 
     for (var i = 0; i < TowerLogic.floorCount; i++) {
       final y = hudTop + i * floorH;
@@ -295,10 +309,10 @@ class _TowerPainter extends CustomPainter {
     // HUD
     void hud(String text, double y, double fs, Color color) {
       final tp = TextPainter(
-        text: TextSpan(style: TextStyle(color: color, fontSize: fs)),
+        text: TextSpan(style: TextStyle(color: color, fontSize: fs * textScale)),
         textDirection: TextDirection.ltr,
       )..layout();
-      tp.paint(canvas, Offset(24, y - fs));
+      tp.paint(canvas, Offset(24, y - fs * textScale));
     }
 
     final status =
@@ -331,5 +345,6 @@ class _TowerPainter extends CustomPainter {
       old.logic != logic ||
       old.pulse != pulse ||
       old.winAt != winAt ||
-      old.feelClock != feelClock;
+      old.feelClock != feelClock ||
+      old.textScale != textScale;
 }
