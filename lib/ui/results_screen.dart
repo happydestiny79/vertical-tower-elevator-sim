@@ -1,26 +1,28 @@
 import 'package:flutter/material.dart';
 
 import '../logic/round_result.dart';
+import '../persistence/stats_store.dart';
 import 'round_screen.dart';
 
-/// End-of-round card: win/lose, deliveries, best, and a new-best badge.
-/// Enters with a quick scale+fade so the result feels like an event, not a
-/// static overlay — unless [reduceMotion] is on (accessibility), in which case
-/// it appears statically (Key 'results_static') with no animation; the animated
-/// path is wrapped in Key 'results_animated'. [textScale] is applied once via a
-/// [MediaQuery] text scaler (the Text styles keep base sizes) and passed to
-/// "Play again" so the next round matches the menu size.
+/// End-of-round card: win/lose, deliveries, best, a new-best badge, and the
+/// cumulative stats (rounds/wins). Enters with a quick scale+fade so the result
+/// feels like an event — unless [reduceMotion] is on (accessibility), in which
+/// case it appears statically (Key 'results_static') with no animation; the
+/// animated path is wrapped in Key 'results_animated'. [textScale] is applied
+/// once via a [MediaQuery] text scaler and passed to "Play again".
 class ResultsScreen extends StatefulWidget {
   const ResultsScreen({
     super.key,
     required this.result,
     this.textScale = 1.0,
     this.reduceMotion = false,
+    this.stats,
   });
 
   final RoundResult result;
   final double textScale;
   final bool reduceMotion;
+  final Stats? stats;
 
   @override
   State<ResultsScreen> createState() => _ResultsScreenState();
@@ -57,7 +59,11 @@ class _ResultsScreenState extends State<ResultsScreen>
       child: widget.reduceMotion
           ? KeyedSubtree(
               key: const Key('results_static'),
-              child: _ResultsBody(result: widget.result, textScale: widget.textScale),
+              child: _ResultsBody(
+                result: widget.result,
+                textScale: widget.textScale,
+                stats: widget.stats,
+              ),
             )
           : KeyedSubtree(
               key: const Key('results_animated'),
@@ -70,6 +76,7 @@ class _ResultsScreenState extends State<ResultsScreen>
                 child: _ResultsBody(
                   result: widget.result,
                   textScale: widget.textScale,
+                  stats: widget.stats,
                 ),
               ),
             ),
@@ -96,10 +103,15 @@ class _ResultsScreenState extends State<ResultsScreen>
 }
 
 class _ResultsBody extends StatelessWidget {
-  const _ResultsBody({required this.result, this.textScale = 1.0});
+  const _ResultsBody({
+    required this.result,
+    this.textScale = 1.0,
+    this.stats,
+  });
 
   final RoundResult result;
   final double textScale;
+  final Stats? stats;
 
   @override
   Widget build(BuildContext context) {
@@ -140,6 +152,17 @@ class _ResultsBody extends StatelessWidget {
             color: Color(0xFF9EA6B8),
           ),
         ),
+        if (stats != null) ...[
+          const SizedBox(height: 8),
+          Text(
+            'Rounds: ${stats!.rounds}    Wins: ${stats!.wins}',
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontSize: 16,
+              color: Color(0xFF9EA6B8),
+            ),
+          ),
+        ],
         if (result.improved && result.delivered > 0) ...[
           const SizedBox(height: 12),
           const Text(
