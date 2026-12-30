@@ -5,14 +5,22 @@ import 'round_screen.dart';
 
 /// End-of-round card: win/lose, deliveries, best, and a new-best badge.
 /// Enters with a quick scale+fade so the result feels like an event, not a
-/// static overlay. [textScale] is applied once via a [MediaQuery] text scaler
-/// (the Text styles keep base sizes) and passed to "Play again" so the next
-/// round matches the menu size.
+/// static overlay — unless [reduceMotion] is on (accessibility), in which case
+/// it appears statically (Key 'results_static') with no animation; the animated
+/// path is wrapped in Key 'results_animated'. [textScale] is applied once via a
+/// [MediaQuery] text scaler (the Text styles keep base sizes) and passed to
+/// "Play again" so the next round matches the menu size.
 class ResultsScreen extends StatefulWidget {
-  const ResultsScreen({super.key, required this.result, this.textScale = 1.0});
+  const ResultsScreen({
+    super.key,
+    required this.result,
+    this.textScale = 1.0,
+    this.reduceMotion = false,
+  });
 
   final RoundResult result;
   final double textScale;
+  final bool reduceMotion;
 
   @override
   State<ResultsScreen> createState() => _ResultsScreenState();
@@ -20,15 +28,21 @@ class ResultsScreen extends StatefulWidget {
 
 class _ResultsScreenState extends State<ResultsScreen>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 380),
-  )..forward();
+  late final AnimationController _c;
+  late final Animation<double> _fade;
+  late final Animation<double> _pop;
 
-  late final Animation<double> _fade = CurvedAnimation(parent: _c, curve: Curves.easeOut);
-  late final Animation<double> _pop = Tween<double>(begin: 0.9, end: 1.0).animate(
-    CurvedAnimation(parent: _c, curve: Curves.easeOutBack),
-  );
+  @override
+  void initState() {
+    super.initState();
+    _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 380));
+    _fade = CurvedAnimation(parent: _c, curve: Curves.easeOut);
+    _pop = Tween<double>(begin: 0.9, end: 1.0).animate(
+      CurvedAnimation(parent: _c, curve: Curves.easeOutBack),
+    );
+    // Respect the reduce-motion setting: skip the entrance animation entirely.
+    if (!widget.reduceMotion) _c.forward();
+  }
 
   @override
   void dispose() {
@@ -38,6 +52,29 @@ class _ResultsScreenState extends State<ResultsScreen>
 
   @override
   Widget build(BuildContext context) {
+    final content = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
+      child: widget.reduceMotion
+          ? KeyedSubtree(
+              key: const Key('results_static'),
+              child: _ResultsBody(result: widget.result, textScale: widget.textScale),
+            )
+          : KeyedSubtree(
+              key: const Key('results_animated'),
+              child: AnimatedBuilder(
+                animation: _c,
+                builder: (context, child) => Transform.scale(
+                  scale: _pop.value,
+                  child: FadeTransition(opacity: _fade, child: child),
+                ),
+                child: _ResultsBody(
+                  result: widget.result,
+                  textScale: widget.textScale,
+                ),
+              ),
+            ),
+    );
+
     return MediaQuery(
       data: MediaQuery.of(context).copyWith(
         textScaler: TextScaler.linear(widget.textScale),
@@ -48,25 +85,7 @@ class _ResultsScreenState extends State<ResultsScreen>
             builder: (context, constraints) => SingleChildScrollView(
               child: ConstrainedBox(
                 constraints: BoxConstraints(minHeight: constraints.maxHeight),
-                child: Center(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 32,
-                      vertical: 24,
-                    ),
-                    child: AnimatedBuilder(
-                      animation: _c,
-                      builder: (context, child) => Transform.scale(
-                        scale: _pop.value,
-                        child: FadeTransition(opacity: _fade, child: child),
-                      ),
-                      child: _ResultsBody(
-                        result: widget.result,
-                        textScale: widget.textScale,
-                      ),
-                    ),
-                  ),
-                ),
+                child: Center(child: content),
               ),
             ),
           ),

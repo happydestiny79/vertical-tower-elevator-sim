@@ -17,7 +17,7 @@ import 'results_screen.dart';
 /// haptics. All feedback is non-blocking and failure-tolerant — audio/haptics
 /// must never break or stall the round.
 class RoundScreen extends StatefulWidget {
-  const RoundScreen({super.key, this.logic, this.textScale = 1.0});
+  const RoundScreen({super.key, this.logic, this.textScale = 1.0, this.reduceMotion = false});
 
   /// Optional injected logic (tests only; defaults to a fresh seeded round).
   final TowerLogic? logic;
@@ -25,6 +25,10 @@ class RoundScreen extends StatefulWidget {
   /// Text scale for the canvas HUD/floor numbers (the painter doesn't read
   /// [MediaQuery], so the value is passed down explicitly).
   final double textScale;
+
+  /// Reduce-motion (accessibility): passed to the results card so it skips its
+  /// entrance animation when on.
+  final bool reduceMotion;
 
   @override
   State<RoundScreen> createState() => _RoundScreenState();
@@ -141,7 +145,11 @@ class _RoundScreenState extends State<RoundScreen> with WidgetsBindingObserver {
     if (!mounted) return;
     Navigator.of(context).pushReplacement(
       MaterialPageRoute<void>(
-        builder: (_) => ResultsScreen(result: result, textScale: widget.textScale),
+        builder: (_) => ResultsScreen(
+          result: result,
+          textScale: widget.textScale,
+          reduceMotion: widget.reduceMotion,
+        ),
       ),
     );
   }

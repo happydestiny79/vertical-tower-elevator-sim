@@ -54,4 +54,18 @@ class SettingsStore {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setDouble(_textScaleKey, value.clamp(minTextScale, maxTextScale));
   }
+
+  // Reduce motion (accessibility). When true, non-essential entrance
+  // animations are skipped. Default false (animations on).
+  static const _reduceMotionKey = 'reduceMotion';
+
+  static Future<bool> loadReduceMotion() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(_reduceMotionKey) ?? false;
+  }
+
+  static Future<void> setReduceMotion(bool value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_reduceMotionKey, value);
+  }
 }
