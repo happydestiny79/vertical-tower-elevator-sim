@@ -15,6 +15,7 @@ flutter pub get
 flutter analyze
 flutter test
 flutter build apk --release
+flutter build web          # -> build/web (verified locally: menu + round load in a browser)
 ```
 
 - `lib/logic/tower_logic.dart` — pure game logic (mirrors `scripts/TowerLogic.gd`).
