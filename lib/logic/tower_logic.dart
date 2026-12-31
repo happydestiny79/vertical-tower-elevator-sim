@@ -132,6 +132,25 @@ class TowerLogic {
     nextId++;
   }
 
+  // Nearest floor with waiting people (for an in-round hint / highlight).
+  /// Returns -1 if nobody is waiting. Ties broken by the most waiting.
+  int nextPickupFloor() {
+    final counts = <int, int>{};
+    for (final p in people) {
+      if (p.inCar) continue;
+      counts[p.from] = (counts[p.from] ?? 0) + 1;
+    }
+    if (counts.isEmpty) return -1;
+    final candidates = counts.keys.toList();
+    candidates.sort((a, b) {
+      final da = (a - floorPos).abs();
+      final db = (b - floorPos).abs();
+      if ((da - db).abs() > 0.001) return da.compareTo(db);
+      return (counts[b] ?? 0).compareTo(counts[a] ?? 0);
+    });
+    return candidates.first;
+  }
+
   // Test helpers (not part of the runtime API).
   void testAddPerson(int from, int to) {
     people.add(Person(nextId, from, to));
