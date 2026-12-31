@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
@@ -9,16 +10,18 @@ import '../logic/round_result.dart';
 import '../logic/tower_logic.dart';
 import '../persistence/progression_store.dart';
 import '../persistence/stats_store.dart';
+import 'how_to_play_dialog.dart';
 import 'results_screen.dart';
 
 /// The game itself: full-screen tower + HUD, tap a floor to route the car.
 ///
-/// Pass 3 feel: arrival pulse, idle bobbing, a win ring burst with a short
-/// celebration beat (so the FX is actually visible), tap/deliver sounds, and
-/// haptics. All feedback is non-blocking and failure-tolerant — audio/haptics
-/// must never break or stall a round. Haptics go through [Haptics] so the
-/// menu toggle can gate them. Each finished round is recorded to [StatsStore]
-/// (rounds/wins) and the cumulative totals are shown on the results card.
+/// Onboarding: a how-to-play dialog via the "?" button (top corner) or the menu.
+/// Intuitiveness: a nearest-pickup / target-floor highlight and a pickup/dropoff
+/// toast when the car arrives. Feel: arrival pulse, idle bobbing, a win ring
+/// burst with a short celebration beat, tap/deliver sounds, and haptics — all
+/// non-blocking and failure-tolerant. Haptics go through [Haptics] so the menu
+/// toggle can gate them. Each finished round is recorded to [StatsStore]
+/// (rounds/wins) and the cumulative totals are shown on results.
 class RoundScreen extends StatefulWidget {
   const RoundScreen({super.key, this.logic, this.textScale = 1.0, this.reduceMotion = false});
 
@@ -43,17 +46,19 @@ class _RoundScreenState extends State<RoundScreen> with WidgetsBindingObserver {
 
   Timer? _ticker;
   Timer? _celebrationTimer;
+  Timer? _toastTimer;
   bool _paused = false;
   bool _finished = false;
   bool _celebrating = false;
+  String? _toast;
   int _bestBefore = 0;
   Stats _startStats = const Stats(rounds: 0, wins: 0);
 
   // Feel state.
-  double _feelClock = 0.0; // advances even after game over (drives FX)
-  double _pulse = 0.0; // arrival pulse, decays 0..1
+  double _feelClock = 0.0;
+  double _pulse = 0.0;
   bool _wasMoving = false;
-  double? _winAt; // feel-clock time of the win, for the ring burst
+  double? _winAt;
 
   @override
   void initState() {
@@ -62,6 +67,8 @@ class _RoundScreenState extends State<RoundScreen> with WidgetsBindingObserver {
     _loadBest();
     _loadStats();
     _startTicker();
+    // Onboarding: the how-to-play is opened via the "?" button (top corner)
+    // or from the menu — no blocking modal on the round itself.
   }
 
   Future<void> _loadBest() async {
@@ -80,6 +87,7 @@ class _RoundScreenState extends State<RoundScreen> with WidgetsBindingObserver {
   void dispose() {
     _ticker?.cancel();
     _celebrationTimer?.cancel();
+    _toastTimer?.cancel();
     Sfx.stop();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
@@ -94,7 +102,7 @@ class _RoundScreenState extends State<RoundScreen> with WidgetsBindingObserver {
       _ticker?.cancel();
       _celebrationTimer?.cancel();
       _celebrating = false;
-      Sfx.stop(); // audio-focus lite: silence on background
+      Sfx.stop();
     } else {
       _startTicker();
     }
@@ -107,12 +115,25 @@ class _RoundScreenState extends State<RoundScreen> with WidgetsBindingObserver {
       setState(() {
         _feelClock += 1 / 60;
         final prevDelivered = logic.delivered;
+        final prevInCar = logic.inCarCount();
         logic.update(1 / 60);
 
         // Arrival pulse when the car comes to rest.
         if (_wasMoving && !logic.moving) _pulse = 1.0;
         _wasMoving = logic.moving;
         _pulse = (_pulse - (1 / 60) * 2.2).clamp(0.0, 1.0);
+
+        // Pickup/dropoff feedback when the car is stopped at a floor.
+        final arrived = !logic.moving && logic.floorPos == logic.targetFloor.toDouble();
+        if (arrived && (logic.delivered != prevDelivered || logic.inCarCount() != prevInCar)) {
+          final picked = logic.inCarCount() - prevInCar;
+          final dropped = logic.delivered - prevDelivered;
+          final parts = <String>[
+            if (picked > 0) 'Picked up $picked',
+            if (dropped > 0) 'Dropped off $dropped',
+          ];
+          if (parts.isNotEmpty) _showToast(parts.join('  ·  '));
+        }
 
         // Delivery feedback (count went up).
         if (logic.delivered > prevDelivered) {
@@ -143,6 +164,14 @@ class _RoundScreenState extends State<RoundScreen> with WidgetsBindingObserver {
     });
   }
 
+  void _showToast(String message) {
+    setState(() => _toast = message);
+    _toastTimer?.cancel();
+    _toastTimer = Timer(const Duration(milliseconds: 1400), () {
+      if (mounted) setState(() => _toast = null);
+    });
+  }
+
   void _finishRound() {
     if (_finished) return;
     _finished = true;
@@ -153,7 +182,6 @@ class _RoundScreenState extends State<RoundScreen> with WidgetsBindingObserver {
       bestBefore: _bestBefore,
     );
     ProgressionStore.save(result.updated);
-    // Record this round in the cumulative stats (fire-and-forget, like best).
     final updated = _startStats.recordRound(won: result.won);
     StatsStore.save(updated);
     if (!mounted) return;
@@ -198,22 +226,63 @@ class _RoundScreenState extends State<RoundScreen> with WidgetsBindingObserver {
       body: LayoutBuilder(
         builder: (context, constraints) {
           final size = constraints.biggest;
-          return GestureDetector(
-            onTapDown: (d) => _tap(d.localPosition, size),
-            child: Semantics(
-              container: true,
-              label: _announcement(),
-              child: CustomPaint(
-                painter: _TowerPainter(
-                  logic,
-                  _pulse,
-                  _winAt,
-                  _feelClock,
-                  widget.textScale,
+          return Stack(
+            children: [
+              GestureDetector(
+                onTapDown: (d) => _tap(d.localPosition, size),
+                child: Semantics(
+                  container: true,
+                  label: _announcement(),
+                  child: CustomPaint(
+                    painter: _TowerPainter(
+                      logic,
+                      _pulse,
+                      _winAt,
+                      _feelClock,
+                      widget.textScale,
+                    ),
+                    size: size,
+                  ),
                 ),
-                size: size,
               ),
-            ),
+              // "?" how-to-play button (top corner).
+              Positioned(
+                top: 8,
+                right: 8,
+                child: Semantics(
+                  label: 'How to play',
+                  child: IconButton(
+                    tooltip: 'How to play',
+                    icon: const Icon(Icons.help_outline),
+                    onPressed: () => showHowToPlay(context),
+                  ),
+                ),
+              ),
+              // Pickup/dropoff toast.
+              if (_toast != null)
+                Positioned(
+                  top: 96,
+                  left: 0,
+                  right: 0,
+                  child: Center(
+                    child: Semantics(
+                      label: _toast!,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF1E2433),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: const Color(0xFFF2BF3F)),
+                        ),
+                        child: Text(
+                          _toast!,
+                          style: const TextStyle(color: Color(0xFFEBF0FF), fontSize: 18),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
           );
         },
       ),
@@ -232,10 +301,17 @@ class _TowerPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.drawRect(
-      Offset.zero & size,
-      Paint()..color = const Color(0xFF14161E),
-    );
+    // Background: vertical sky gradient.
+    final sky = Paint()
+      ..shader = ui.Gradient.linear(
+        const Offset(0, 0),
+        Offset(0, size.height),
+        [
+          const Color(0xFF1B2233),
+          const Color(0xFF2E3E5C),
+        ],
+      );
+    canvas.drawRect(Offset.zero & size, sky);
 
     const hudTop = 140.0;
     const bottomPad = 60.0;
@@ -246,6 +322,20 @@ class _TowerPainter extends CustomPainter {
     final w = size.width;
     final cx = w * 0.5;
 
+    // City skyline silhouette along the bottom.
+    final rnd = math.Random(7);
+    final skylinePaint = Paint()..color = const Color(0xFF0E1220);
+    var bx = -20.0;
+    while (bx < w + 20) {
+      final bw = 34.0 + rnd.nextInt(46);
+      final bh = 40.0 + rnd.nextInt(120);
+      canvas.drawRect(
+        Rect.fromLTWH(bx, size.height - bottomPad - bh, bw, bh),
+        skylinePaint,
+      );
+      bx += bw + 6.0 + rnd.nextInt(14);
+    }
+
     final linePaint = Paint()
       ..color = const Color(0xFF3D4557)
       ..strokeWidth = 2;
@@ -253,17 +343,40 @@ class _TowerPainter extends CustomPainter {
     final baseStyle =
         TextStyle(color: const Color(0xFF9EA6B8), fontSize: 22 * textScale);
 
+    // Nearest pickup (hint) and target floor for highlighting.
+    final nextPickup = logic.nextPickupFloor();
+    final target = logic.targetFloor;
+
     for (var i = 0; i < TowerLogic.floorCount; i++) {
       final y = hudTop + i * floorH;
+      final isTarget = i == target && logic.moving;
+      final isNext = i == nextPickup;
+      // Floor band + highlight.
+      if (isTarget || isNext) {
+        canvas.drawRect(
+          Rect.fromLTRB(20, y - 2, w - 20, y + floorH - 2),
+          Paint()
+            ..color = (isTarget ? const Color(0xFFF2BF3F) : const Color(0xFF6EC1FF))
+                .withValues(alpha: 0.12),
+        );
+      }
       canvas.drawLine(Offset(40, y), Offset(w - 40, y), linePaint);
       final tp = TextPainter(
         text: TextSpan(style: baseStyle, text: '${i + 1}'),
         textDirection: TextDirection.ltr,
       )..layout();
       tp.paint(canvas, Offset(24, y + 8));
+      if (isNext) {
+        // A small "pickup" dot marker on the left of the floor.
+        canvas.drawCircle(
+          Offset(64, y + floorH * 0.5),
+          6,
+          Paint()..color = const Color(0xFF6EC1FF),
+        );
+      }
     }
 
-    // Elevator car (with arrival pulse scale).
+    // Elevator car (rounded, with a window), with arrival pulse scale.
     final carH = floorH * 0.62;
     final here = logic.floorPos.round();
     final cy = hudTop + here * floorH - carH * 0.5;
@@ -273,17 +386,28 @@ class _TowerPainter extends CustomPainter {
       width: 120 * scale,
       height: carH * scale,
     );
-    canvas.drawRect(carRect, Paint()..color = const Color(0xFFF2BF3F));
-    canvas.drawRect(
-      carRect,
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(carRect, const Radius.circular(10)),
+      Paint()..color = const Color(0xFFF2BF3F),
+    );
+    // Window.
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        carRect.deflate(14.0),
+        const Radius.circular(6),
+      ),
+      Paint()..color = const Color(0xFFFFF3D6),
+    );
+    // Door line.
+    canvas.drawLine(
+      Offset(cx, carRect.top + 10),
+      Offset(cx, carRect.bottom - 10),
       Paint()
-        ..color = const Color(0x59FFFFFF)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2,
+        ..color = const Color(0xFFC99A2E)
+        ..strokeWidth = 3,
     );
 
-    // Win ring burst: expanding, fading rings from the car (runs on its own
-    // clock so it stays visible during the celebration beat).
+    // Win ring burst: expanding, fading rings from the car.
     if (winAt != null) {
       final t = (feelClock - winAt!).clamp(0.0, 1.4) / 1.4;
       if (t >= 0 && t < 1) {
@@ -303,27 +427,43 @@ class _TowerPainter extends CustomPainter {
       }
     }
 
-    // People waiting at their floor (gentle bob).
+    // People waiting at their floor (simple figures: head + body), gentle bob.
     final bob = math.sin(feelClock * 3.0) * 2.0;
     for (final p in logic.people) {
       if (p.inCar) continue;
       final y = hudTop + p.from * floorH + bob;
-      final hue = (p.id * 0.61803398875) % 1.0;
+      final cxp = w - 120;
+      // Head.
       canvas.drawCircle(
-        Offset(w - 96, y),
-        9,
-        Paint()..color = _hslColor(hue, 0.55, 1.0),
+        Offset(cxp, y - 8),
+        7,
+        Paint()..color = _hslColor((p.id * 0.61803398875) % 1.0, 0.6, 0.62),
+      );
+      // Body.
+      canvas.drawRect(
+        Rect.fromCenter(
+          center: Offset(cxp, y + 8),
+          width: 12.0,
+          height: 16.0,
+        ),
+        Paint()..color = _hslColor((p.id * 0.61803398875) % 1.0, 0.5, 0.5),
       );
     }
 
-    // People inside the car
+    // People inside the car (figures).
     var slot = 0;
     for (final p in logic.people) {
       if (!p.inCar) continue;
       final off = (slot % 3) * 22.0 - 22.0;
-      canvas.drawCircle(
-        Offset(cx - 34 + off, cy + carH * 0.32),
-        7,
+      final px = cx - 40 + off;
+      final py = cy + carH * 0.3;
+      canvas.drawCircle(Offset(px, py - 6), 5, Paint()..color = Colors.white);
+      canvas.drawRect(
+        Rect.fromCenter(
+          center: Offset(px, py + 5),
+          width: 9.0,
+          height: 11.0,
+        ),
         Paint()..color = Colors.white,
       );
       slot++;

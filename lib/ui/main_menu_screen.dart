@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'how_to_play_dialog.dart';
+
 /// Main menu: title, Play, current best, cumulative stats, mute + volume
 /// controls, text-size, reduce-motion, haptics, and the one-line rule.
 ///
@@ -271,6 +273,15 @@ class MainMenuScreen extends StatelessWidget {
                         onPressed: onToggleMusic,
                       ),
                     ),
+                  Semantics(
+                    label: 'How to play',
+                    child: IconButton(
+                      key: const Key('how_to_play'),
+                      tooltip: 'How to play',
+                      icon: const Icon(Icons.help_outline),
+                      onPressed: () => showHowToPlay(context),
+                    ),
+                  ),
                 ],
               ),
             ),
