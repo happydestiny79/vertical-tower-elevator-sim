@@ -13,13 +13,14 @@ _Updated: 2026-12-30 by rosemary (Hermes)_
 - Full core loop: menu → route the elevator car → deliver 12 people in 60s → win/lose → results → back to menu; best score persists.
 - **Onboarding (new):** a "How to play" dialog (via the round "?" button and the menu "?" button) explaining the loop; a nearest-pickup/target-floor highlight (the floor with waiting people nearest the car is tinted/marked, and the car's target floor lights up while moving); and a pickup/dropoff toast ("Picked up N · Dropped off N") when the car stops.
 - **Visuals (new):** sky-gradient background, city skyline silhouette, floors with a highlight band, a rounded elevator car with a window + door, and people drawn as simple figures (head + body) instead of dots; the nearest-pickup floor gets a marker.
+- **Guided hint banner (new):** on the first round a non-blocking banner ("Tap a floor to move the car — nearest pickup is highlighted. Tap to dismiss.") sits above the floor area (floor taps still work) and shows once (persisted).
 - Menu controls: mute, volume slider, music toggle, **text-size dropdown (100%–200%)**, **reduce-motion switch**, **haptics on/off switch**. Text size persists and scales all text (global `MediaQuery` scaler) plus round canvas HUD/floor numbers (passed to the painter); results and "Play again" inherit it. Reduce motion (persisted) makes the results card appear statically. Haptics (persisted, default on) gates `HapticFeedback` via a `Haptics` wrapper.
 - Cumulative stats (rounds/wins, separate `StatsStore`, recorded on round finish) shown on the results card and the menu (refreshed on re-entry).
 - Web build: deployed to GitHub Pages (live URL above) and verified locally (menu + round load).
 
 ## Test results
 
-- Suite: `flutter analyze` (clean) + `flutter test` — unit/widget/E2E (menu, progression, results, robustness, win/loss, soak, volume, music, text-size, reduce-motion, haptics, stats, menu-stats, **next-pickup hint + how-to-play dialog**) — **63/63 passed**, analyze clean.
+- Suite: `flutter analyze` (clean) + `flutter test` — unit/widget/E2E (menu, progression, results, robustness, win/loss, soak, volume, music, text-size, reduce-motion, haptics, stats, menu-stats, **next-pickup hint + how-to-play dialog**, **hint banner show/dismiss/persist**) — **64/64 passed**, analyze clean.
 - Web build: `flutter build web` succeeds (output `build/web`).
 - CI: build-android green on master (run 52859648563, APK/AAB artifacts); deploy-pages green on master (run 52862701910, live URL HTTP 200); PR CI on open PRs.
 - Device: not device-tested yet (no physical device available)
