@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../audio/sfx.dart';
 import '../haptics.dart';
@@ -50,6 +51,7 @@ class _RoundScreenState extends State<RoundScreen> with WidgetsBindingObserver {
   bool _paused = false;
   bool _finished = false;
   bool _celebrating = false;
+  bool _showHint = true;
   String? _toast;
   int _bestBefore = 0;
   Stats _startStats = const Stats(rounds: 0, wins: 0);
@@ -66,6 +68,7 @@ class _RoundScreenState extends State<RoundScreen> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     _loadBest();
     _loadStats();
+    _loadHintPref();
     _startTicker();
     // Onboarding: the how-to-play is opened via the "?" button (top corner)
     // or from the menu — no blocking modal on the round itself.
@@ -81,6 +84,19 @@ class _RoundScreenState extends State<RoundScreen> with WidgetsBindingObserver {
     final s = await StatsStore.load();
     if (!mounted) return;
     setState(() => _startStats = s);
+  }
+
+  Future<void> _loadHintPref() async {
+    final seen = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    final played = seen.getBool('howto_played'); // sync bool? in this version
+    if (!mounted) return;
+    setState(() => _showHint = !(played ?? false));
+  }
+
+  void _dismissHint() {
+    setState(() => _showHint = false);
+    SharedPreferences.getInstance().then((s) => s.setBool('howto_played', true));
   }
 
   @override
@@ -258,6 +274,32 @@ class _RoundScreenState extends State<RoundScreen> with WidgetsBindingObserver {
                   ),
                 ),
               ),
+              // One-time guided hint banner (non-blocking: sits above the floor area,
+                  // so floor taps still work). Dismissed by tap or "Got it".
+                  if (_showHint)
+                    Positioned(
+                      top: 8,
+                      left: 8,
+                      right: 64,
+                      child: Semantics(
+                        label: 'Tap a floor to move the elevator. The floor with waiting people nearest the car is highlighted.',
+                        child: GestureDetector(
+                          onTap: _dismissHint,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF1E2433),
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(color: const Color(0xFF6EC1FF)),
+                            ),
+                            child: const Text(
+                              'Tap a floor to move the car — nearest pickup is highlighted. Tap to dismiss.',
+                              style: TextStyle(color: Color(0xFFBFD4FF), fontSize: 13),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
               // Pickup/dropoff toast.
               if (_toast != null)
                 Positioned(
